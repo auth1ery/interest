@@ -1,0 +1,24 @@
+name = "interest"
+main = "src/index.js"
+compatibility_date = "2025-09-01"
+workers_dev = false
+minify = true
+
+routes = [
+  { pattern = "interest.cloudlull.fyi", custom_domain = true }
+]
+
+[vars]
+OSM_CLIENT_ID = "93TsQchyUt4mZKvFkyJuugYyfvMuISZzO9eZvQfsrp4"
+
+[build]
+command = "mkdir -p dist && npx html-minifier-terser --collapse-whitespace --remove-comments --minify-css true --minify-js true src/index.html -o dist/index.html"
+watch_dir = "src"
+
+[placement]
+mode = "smart"
+
+[define]
+BUILD_TIME = "'2026-12-01'"
+APP_VERSION = "'0.1.0-beta.1'"
+
