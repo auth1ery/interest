@@ -581,7 +581,8 @@ made with love by <a href="https://cloudlull.fyi">cloudlull collective</a>.
         return (o.s = k + w);
       }
 
-      const lw = (o) => (isArea(o) ? 2 : +sty(o)[1]);
+      const zf = () => Math.max(0.4, Math.min(1, 0.4 + (V.z - 15) * 0.2));
+      const lw = (o) => (isArea(o) ? 2 : +sty(o)[1]) * zf();
 
       function isArea(w) {
         const n = w.n,
@@ -659,9 +660,11 @@ made with love by <a href="https://cloudlull.fyi">cloudlull collective</a>.
           y0 = V.y - CH / 2 / S,
           y1 = V.y + CH / 2 / S,
           ci = dm ? 0 : 1,
+          z = zf(),
           by = {};
         ways.forEach((w) => {
           if (w.st == 3) return;
+          if (!has(w.t) && rel.has("w" + w.id)) return;
           wbb(w);
           const b = w.b;
           if (b[2] < x0 || b[0] > x1 || b[3] < y0 || b[1] > y1) return;
@@ -674,7 +677,7 @@ made with love by <a href="https://cloudlull.fyi">cloudlull collective</a>.
           const ar = s.length > 2;
           g.strokeStyle = CL[s[0]][ci];
           if (ar) {
-            g.lineWidth = 9;
+            g.lineWidth = 9 * z;
             g.globalAlpha = 0.4;
             for (const w of by[s]) {
               g.save();
@@ -685,7 +688,7 @@ made with love by <a href="https://cloudlull.fyi">cloudlull collective</a>.
             }
             g.globalAlpha = 1;
           }
-          g.lineWidth = WF ? 1 : +s[1];
+          g.lineWidth = WF ? 1 : Math.max(1, +s[1] * z);
           g.beginPath();
           for (const w of by[s]) {
             let f = 1;
@@ -709,8 +712,8 @@ made with love by <a href="https://cloudlull.fyi">cloudlull collective</a>.
           if (has(n.t)) vp.push(n);
           else if (sv || n.st) vv.push(n);
         });
-        dots(vv, S, ox, oy, 2, dm ? "#999" : "#666", "#f80");
-        dots(vp, S, ox, oy, 4, dm ? "#0ff" : "#06c", "#f80");
+        dots(vv, S, ox, oy, Math.max(1.5, 2 * z), dm ? "#999" : "#666", "#f80");
+        dots(vp, S, ox, oy, Math.max(2.5, 4 * z), dm ? "#0ff" : "#06c", "#f80");
       }
 
       function traces(S, ox, oy) {
@@ -906,7 +909,10 @@ made with love by <a href="https://cloudlull.fyi">cloudlull collective</a>.
         tiles(S);
         if (L.t) traces(S, ox, oy);
         if (lines.length) gpxl(S, ox, oy);
-        if (L.d && V.z >= 14.5) data(S, ox, oy);
+        if (L.d && V.z >= 14.5) {
+          data(S, ox, oy);
+          rdata(S, ox, oy);
+        }
         if (L.n) nts(S, ox, oy);
         over(S, ox, oy);
         scalebar();
