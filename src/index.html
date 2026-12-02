@@ -399,6 +399,7 @@ made with love by <a href="https://cloudlull.fyi">cloudlull collective</a>.
         raf = 0,
         dark = false,
         dm = false;
+      let DPR = 1;
       const V = { x: 0.5, y: 0.5, z: 2 };
       const nodes = new Map(),
         ways = new Map(),
@@ -442,6 +443,11 @@ made with love by <a href="https://cloudlull.fyi">cloudlull collective</a>.
         hk = "",
         tmode = localStorage.getItem("tm") || "rows";
       let RV = 0;
+      const IMG = {
+        esri: "Esri World Imagery",
+        osm: "OpenStreetMap Carto (Standard)",
+      };
+      const imgUsed = new Set();
       const rels = new Map(),
         store = (k) => (k == "n" ? nodes : k == "w" ? ways : rels);
 
@@ -477,11 +483,6 @@ made with love by <a href="https://cloudlull.fyi">cloudlull collective</a>.
       }
       mq.onchange = theme;
 
-      function size() {
-        CW = c.width = c.clientWidth;
-        CH = c.height = c.clientHeight;
-        draw();
-      }
       addEventListener("resize", size);
       if (window.ResizeObserver) new ResizeObserver(size).observe(c);
 
@@ -492,15 +493,22 @@ made with love by <a href="https://cloudlull.fyi">cloudlull collective</a>.
       function tile(z, x, y) {
         const k = src + "/" + z + "/" + x + "/" + y;
         let t = tc.get(k);
-        if (t) return t;
+        if (t) {
+          if (t.ld != -1 || Date.now() - t.et < 4000) return t;
+          tc.delete(k);
+        }
         t = new Image();
+        t.crossOrigin = "anonymous";
         t.ld = 0;
+        t.et = 0;
         t.onload = () => {
           t.ld = 1;
           draw();
         };
         t.onerror = () => {
           t.ld = -1;
+          t.et = Date.now();
+          setTimeout(draw, 4100);
         };
         t.src = tileUrl(z, x, y);
         tc.set(k, t);
@@ -891,8 +899,18 @@ made with love by <a href="https://cloudlull.fyi">cloudlull collective</a>.
       function draw() {
         if (!raf) raf = requestAnimationFrame(paint);
       }
+      function size() {
+        DPR = Math.min(window.devicePixelRatio || 1, 3);
+        CW = c.clientWidth;
+        CH = c.clientHeight;
+        c.width = Math.round(CW * DPR);
+        c.height = Math.round(CH * DPR);
+        draw();
+      }
+
       function paint() {
         raf = 0;
+        g.setTransform(DPR, 0, 0, DPR, 0, 0);
         dm = src == "esri" || (src == "none" && dark);
         const S = SC(),
           ox = CW / 2 - V.x * S,
@@ -1278,9 +1296,73 @@ made with love by <a href="https://cloudlull.fyi">cloudlull collective</a>.
       };
 
       function begin() {
+        imgUsed.add(src);
         hist.push([]);
         redoS.length = 0;
         if (hist.length > 200) hist.shift();
+      }
+      function csXml(cm, sv) {
+        const tags = {
+          created_by: "interest 0.1.0-beta.1",
+          comment: cm,
+          host: location.origin + "/",
+          hashtags: "#interest",
+        };
+        const im = [...imgUsed]
+          .map((k) => IMG[k])
+          .filter(Boolean)
+          .join(";");
+        if (im) tags.imagery_used = im;
+        if (sv) tags.source = sv;
+        return (
+          "<osm><changeset>" +
+          Object.keys(tags)
+            .map(
+              (k) =>
+                '<tag k="' +
+                esc(k) +
+                '" v="' +
+                esc(tags[k].slice(0, 255)) +
+                '"/>',
+            )
+            .join("") +
+          "</changeset></osm>"
+        );
+      }
+
+      async function resolveConflict(text) {
+        const m = text.match(/\b(node|way|relation)\s+(\d+)/i);
+        if (!m) return false;
+        const type = m[1].toLowerCase(),
+          id = +m[2],
+          k = type[0],
+          o = store(k).get(id);
+        if (!o) return false;
+        let j;
+        try {
+          j = await (await call("GET", "/" + type + "/" + id + ".json")).json();
+        } catch (e) {
+          return false;
+        }
+        const s = j.elements && j.elements[0];
+        if (!s) return false;
+        if (
+          confirm(
+            type +
+              " " +
+              id +
+              " was changed on the server! ok keeps your version, cancel takes theirs",
+          )
+        ) {
+          o.v = s.version;
+          return true;
+        }
+        store(k).delete(id);
+        merge(j);
+        hist.length = 0;
+        redoS.length = 0;
+        BV++;
+        return true;
       }
       function rec(k, id) {
         const e = hist[hist.length - 1];
@@ -3959,7 +4041,7 @@ made with love by <a href="https://cloudlull.fyi">cloudlull collective</a>.
         if (!need()) return;
         const cm = cmt.trim();
         if (!cm) {
-          msg("changeset comment required");
+          msg("changeset comment required bro");
           return;
         }
         const bad = check();
@@ -3971,18 +4053,11 @@ made with love by <a href="https://cloudlull.fyi">cloudlull collective</a>.
         if (ub) ub.disabled = true;
         try {
           if (!cs) {
-            const sv = srcv.trim();
-            const x =
-              '<osm><changeset><tag k="created_by" v="interest"/><tag k="comment" v="' +
-              esc(cm) +
-              '"/>' +
-              (sv ? '<tag k="source" v="' + esc(sv) + '"/>' : "") +
-              "</changeset></osm>";
             cs = +(await (
               await call("PUT", "/changeset/create", {
                 auth: 1,
                 ct: "text/xml",
-                body: x,
+                body: csXml(cm, srcv.trim()),
               })
             ).text());
           }
@@ -3997,15 +4072,23 @@ made with love by <a href="https://cloudlull.fyi">cloudlull collective</a>.
           const id = cs;
           cs = 0;
           cmt = "";
+          imgUsed.clear();
           localStorage.removeItem("cm");
           view = "sel";
           sheet(0);
           reset();
           msg("uploaded in changeset " + id);
         } catch (x) {
-          if (x.s == 409 || x.s == 410) cs = 0;
+          const closed = /closed/i.test(x.message);
+          if (x.s == 410 || (x.s == 409 && closed)) cs = 0;
+          if (x.s == 409 && !closed && (await resolveConflict(x.message))) {
+            changed();
+            msg("conflict resolved, review and upload again");
+            return;
+          }
           msg("upload failed: " + x.message);
-          if (ub) ub.disabled = false;
+          const b = $("upb");
+          if (b) b.disabled = false;
         }
       }
 

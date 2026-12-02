@@ -62,11 +62,10 @@ export default {
       `script-src 'nonce-${nonce}'`,
       `style-src 'nonce-${nonce}'`,
       `img-src ${new URL(tiles).origin} https://services.arcgisonline.com`,
-      `connect-src ${new URL(api).origin} ${new URL(web).origin} https://nominatim.openstreetmap.org`,
+      `connect-src ${new URL(api).origin} ${new URL(web).origin} https://nominatim.openstreetmap.org https://taginfo.openstreetmap.org`,
       "base-uri 'none'",
       "form-action 'none'",
       "frame-ancestors 'none'",
-      `connect-src ${new URL(api).origin} ${new URL(web).origin} https://nominatim.openstreetmap.org https://taginfo.openstreetmap.org`,
     ].join("; ");
 
     return new Response(body, {
