@@ -3968,28 +3968,6 @@ entrance|wheelchair~wheelchair~select~yes,limited,no|access~access~select~yes,pr
         }
       }
 
-      function commitRows() {
-        const o = selo(),
-          box = $("tr");
-        if (!o || !box || sel.t == "o" || !need()) return;
-        const t = {};
-        for (const r of box.children) {
-          const k = r.children[0].value.trim(),
-            v = r.children[1].value.trim();
-          if (k.length > 255 || v.length > 255) {
-            msg("tag too long: " + k.slice(0, 30));
-            return;
-          }
-          if (k && v) t[k] = v;
-        }
-        if (txt(t) == txt(o.t)) return;
-        snap([[sel.t, o.id]]);
-        o.t = t;
-        touch(o);
-        changed(true);
-        updHead();
-      }
-
       function trow(box, k, v) {
         const f = {
             autocomplete: "off",
@@ -5197,9 +5175,6 @@ entrance|wheelchair~wheelchair~select~yes,limited,no|access~access~select~yes,pr
         if (SHP.length) draw();
       });
 
-      hint.rect = "click two corners, then click to set the width!";
-      hint.circle = "click the center, then click the edge!";
-
       function setTool(t) {
         tool = t;
         draft = [];
@@ -5820,6 +5795,8 @@ entrance|wheelchair~wheelchair~select~yes,limited,no|access~access~select~yes,pr
         node: "click the map to add a point. it snaps to what is highlighted!",
         way: "click to add nodes. shift locks 45 degrees, alt disables snap!",
         area: "click to add corners, click the first point or enter to finish!",
+        rect: "click two corners, then click to set the width!",
+        circle: "click the center, then click the edge!",
         note: "click the map to place a note!",
       };
 
@@ -7337,44 +7314,6 @@ entrance|wheelchair~wheelchair~select~yes,limited,no|access~access~select~yes,pr
         } catch (e) {}
       }
 
-      function ops() {
-        const o = selo(),
-          r = [];
-        if (!o || sel.t == "o") return r;
-        if (sel.t == "r") {
-          r.push(["zoom to", zoomSel], ["copy tags", copyTags]);
-          if (clip) r.push(["paste tags", pasteTags]);
-          r.push(["delete relation", del]);
-          return r;
-        }
-        if (sel.t == "n") {
-          const ws = inWaysList(o.id);
-          if (endWay(o)) r.push(["continue line", cont]);
-          if (
-            ws.some((w) => {
-              const i = w.n.indexOf(o.id);
-              return (
-                i > 0 && i < w.n.length - 1 && w.n[0] != w.n[w.n.length - 1]
-              );
-            })
-          )
-            r.push(["split", split]);
-          if (ws.length > 1) r.push(["disconnect", disconnect]);
-        } else {
-          const closed = o.n[0] == o.n[o.n.length - 1];
-          r.push(["reverse", reverse]);
-          if (joinCand(o)) r.push(["join", join]);
-          if (!closed && o.n.length > 2) r.push(["straighten", straighten]);
-          if (closed && new Set(o.n).size >= 3)
-            r.push(["circularize", circularize]);
-          if (closed && new Set(o.n).size >= 4) r.push(["square", square]);
-        }
-        r.push(["move", startMove], ["copy tags", copyTags]);
-        if (clip) r.push(["paste tags", pasteTags]);
-        r.push(["delete", del]);
-        return r;
-      }
-
       function popup(items, x, y) {
         const d = $("pk");
         d.textContent = "";
@@ -7691,25 +7630,6 @@ entrance|wheelchair~wheelchair~select~yes,limited,no|access~access~select~yes,pr
           const i = $("psr").querySelector("input");
           if (i) i.focus();
         }
-      }
-      function setTool(t) {
-        tool = t;
-        draft = [];
-        pnote = null;
-        lastClick = null;
-        hov = null;
-        hk = "";
-        document.querySelectorAll('[data-a^="mode:"]').forEach((b) => {
-          b.textContent =
-            b.dataset.a.slice(5) == tool
-              ? "[" + b.dataset.l + "]"
-              : b.dataset.l;
-        });
-        c.style.cursor = t == "sel" ? "" : "crosshair";
-        if (t != "sel") select(null);
-        else rsel();
-        draw();
-        msg(hint[t]);
       }
       function setSrc(k) {
         src = k;
@@ -8106,6 +8026,7 @@ entrance|wheelchair~wheelchair~select~yes,limited,no|access~access~select~yes,pr
       changed();
       refresh();
       oauthReturn();
+      hashObj();
       if (tok) whoami();
     </script>
   </body>
