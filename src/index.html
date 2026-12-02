@@ -312,6 +312,8 @@ a continue, x split, d disconnect
 v reverse, s straighten
 o circularize, q square
 m move, j join, w wireframe
+t toggles line autocomplete
+tab accepts the ghost line
 arrows pan, double click zooms
 ctrl+c, ctrl+v copy, paste tags
 b imagery, f data, h help
@@ -896,6 +898,438 @@ made with love by <a href="https://cloudlull.fyi">cloudlull collective</a>.
         g.font = "11px monospace";
         g.fillText(fm(nice), 14, CH - 20);
       }
+      const AUTO = {
+        en: localStorage.getItem("ac") != "0",
+        g: null,
+        sig: "",
+        tm: 0,
+        tries: 0,
+        ack: 0,
+        half: 512,
+        step: 3,
+        max: 300,
+        back: 4,
+        cv: document.createElement("canvas"),
+      };
+
+      function offU() {
+        const o = OFFS[src] || [0, 0],
+          m = mpp() * SC();
+        return [o[0] / m, -o[1] / m];
+      }
+
+      function cd(r1, g1, b1, r2, g2, b2) {
+        const rm = (r1 + r2) / 2,
+          dr = r1 - r2,
+          dg = g1 - g2,
+          db = b1 - b2;
+        return Math.sqrt(
+          (2 + rm / 256) * dr * dr +
+            4 * dg * dg +
+            (2 + (255 - rm) / 256) * db * db,
+        );
+      }
+
+      function grab(cx, cy, tz, half) {
+        const n = 1 << tz,
+          W = 256 * n,
+          size = half * 2,
+          x0 = cx * W - half,
+          y0 = cy * W - half,
+          cv = AUTO.cv;
+        if (cv.width != size) {
+          cv.width = size;
+          cv.height = size;
+        }
+        const ctx2 = cv.getContext("2d", { willReadFrequently: true });
+        ctx2.fillStyle = "#808080";
+        ctx2.fillRect(0, 0, size, size);
+        const tx0 = Math.floor(x0 / 256),
+          tx1 = Math.floor((x0 + size - 1) / 256),
+          ty0 = Math.floor(y0 / 256),
+          ty1 = Math.floor((y0 + size - 1) / 256);
+        let wait = false;
+        for (let tx = tx0; tx <= tx1; tx++)
+          for (let ty = ty0; ty <= ty1; ty++) {
+            if (ty < 0 || ty >= n) continue;
+            const t = tile(tz, ((tx % n) + n) % n, ty);
+            if (t.ld == 1)
+              ctx2.drawImage(
+                t,
+                Math.round(tx * 256 - x0),
+                Math.round(ty * 256 - y0),
+              );
+            else if (t.ld == 0) wait = true;
+          }
+        if (wait) return { err: "wait" };
+        try {
+          const im = ctx2.getImageData(0, 0, size, size);
+          return { d: im.data, size, x0, y0, W };
+        } catch (e) {
+          return { err: "cors" };
+        }
+      }
+
+      function smp(img, x, y, o) {
+        const ix = Math.round(x),
+          iy = Math.round(y),
+          d = img.d,
+          sz = img.size;
+        let r = 0,
+          gg = 0,
+          b = 0,
+          k = 0;
+        for (let j = -1; j <= 1; j++)
+          for (let i = -1; i <= 1; i++) {
+            const xx = ix + i,
+              yy = iy + j;
+            if (xx < 0 || yy < 0 || xx >= sz || yy >= sz) continue;
+            const q = (yy * sz + xx) * 4;
+            r += d[q];
+            gg += d[q + 1];
+            b += d[q + 2];
+            k++;
+          }
+        if (!k) return null;
+        o[0] = r / k;
+        o[1] = gg / k;
+        o[2] = b / k;
+        return o;
+      }
+
+      function refColor(img, x, y, dir, len) {
+        const rs = [],
+          gs = [],
+          bs = [],
+          tmp = [0, 0, 0];
+        for (let t = 0; t <= Math.min(len, 24); t += 2) {
+          const s = smp(img, x - dir[0] * t, y - dir[1] * t, tmp);
+          if (!s) continue;
+          rs.push(s[0]);
+          gs.push(s[1]);
+          bs.push(s[2]);
+        }
+        if (!rs.length) return null;
+        const med = (a) => a.slice().sort((u, v) => u - v)[a.length >> 1],
+          col = [med(rs), med(gs), med(bs)];
+        let sp = 0;
+        for (let i = 0; i < rs.length; i++)
+          sp += cd(rs[i], gs[i], bs[i], col[0], col[1], col[2]);
+        return { c: col, sp: sp / rs.length };
+      }
+
+      function xsec(img, px, py, dx, dy, R, col, thr) {
+        const arr = new Float32Array(2 * R + 1),
+          tmp = [0, 0, 0];
+        for (let o = -R; o <= R; o++) {
+          const s = smp(img, px - dy * o, py + dx * o, tmp);
+          arr[o + R] = s ? cd(s[0], s[1], s[2], col[0], col[1], col[2]) : 999;
+        }
+        return arr;
+      }
+
+      function region(arr, R, thr, reach) {
+        let best = -1e9,
+          bd = 1e9;
+        for (let o = -reach; o <= reach; o++)
+          if (arr[o + R] < thr && Math.abs(o) < bd) {
+            bd = Math.abs(o);
+            best = o;
+          }
+        if (best == -1e9) return null;
+        let a = best,
+          b = best,
+          gap = 0;
+        for (let o = best - 1; o >= -R; o--) {
+          if (arr[o + R] < thr) {
+            a = o;
+            gap = 0;
+          } else if (++gap > 1) break;
+        }
+        gap = 0;
+        for (let o = best + 1; o <= R; o++) {
+          if (arr[o + R] < thr) {
+            b = o;
+            gap = 0;
+          } else if (++gap > 1) break;
+        }
+        return { a, b, mid: (a + b) / 2, w: b - a + 1 };
+      }
+
+      function sideRun(arr, R, thr, a, b, minRun) {
+        let run = 0;
+        for (let o = -R; o <= R; o++) {
+          if (o >= a - 2 && o <= b + 2) {
+            run = 0;
+            continue;
+          }
+          if (arr[o + R] < thr) {
+            if (++run >= minRun) return true;
+          } else run = 0;
+        }
+        return false;
+      }
+
+      function dp(a, eps) {
+        if (a.length < 3) return a.slice();
+        const keep = new Uint8Array(a.length),
+          stack = [[0, a.length - 1]];
+        keep[0] = keep[a.length - 1] = 1;
+        while (stack.length) {
+          const [s, e] = stack.pop();
+          let md = 0,
+            mi = -1;
+          for (let i = s + 1; i < e; i++) {
+            const d = Math.sqrt(
+              sd(a[i][0], a[i][1], a[s][0], a[s][1], a[e][0], a[e][1])[0],
+            );
+            if (d > md) {
+              md = d;
+              mi = i;
+            }
+          }
+          if (md > eps && mi > 0) {
+            keep[mi] = 1;
+            stack.push([s, mi], [mi, e]);
+          }
+        }
+        return a.filter((_, i) => keep[i]);
+      }
+
+      function autoRun() {
+        AUTO.tm = 0;
+        if (draft.length < 2) return;
+        const l = draft[draft.length - 1],
+          p = draft[draft.length - 2],
+          tz = Math.min(Math.round(V.z), 19),
+          W = 256 * (1 << tz),
+          off = offU(),
+          tl = [l.x - off[0], l.y - off[1]],
+          tp = [p.x - off[0], p.y - off[1]],
+          img = grab(tl[0], tl[1], tz, AUTO.half);
+        if (img.err == "wait") {
+          if (AUTO.tries++ < 10) AUTO.tm = setTimeout(autoRun, 300);
+          return;
+        }
+        if (img.err) {
+          msg("autocomplete: imagery blocked by cors, try another layer");
+          return;
+        }
+        const lx = tl[0] * W - img.x0,
+          ly = tl[1] * W - img.y0,
+          dx = (tl[0] - tp[0]) * W,
+          dy = (tl[1] - tp[1]) * W,
+          len = Math.hypot(dx, dy);
+        if (len < 2) return;
+        let dir = [dx / len, dy / len];
+        const ref = refColor(img, lx, ly, dir, len);
+        if (!ref) {
+          msg("autocomplete: last point is outside the imagery");
+          return;
+        }
+        const col = ref.c.slice(),
+          thr = Math.min(90, 26 + 2.2 * ref.sp),
+          a0 = xsec(img, lx, ly, dir[0], dir[1], 40, col, thr),
+          r0 = region(a0, 40, thr, 4);
+        if (!r0 || r0.a <= -39 || r0.b >= 39) {
+          msg("autocomplete: no clear line colour at the last point");
+          return;
+        }
+        let refW = Math.max(2, Math.min(40, r0.w)),
+          pos = [lx, ly],
+          bad = 0,
+          why = "";
+        const pts = [pos];
+        for (let i = 0; i < AUTO.max; i++) {
+          const bx = pos[0] + dir[0] * AUTO.step,
+            by = pos[1] + dir[1] * AUTO.step;
+          if (bx < 48 || by < 48 || bx > img.size - 48 || by > img.size - 48) {
+            why = "window edge, accept to keep going";
+            break;
+          }
+          const R = Math.ceil(refW * 2.5) + 6,
+            reach = Math.ceil(refW * 0.5) + 3,
+            arr = xsec(img, bx, by, dir[0], dir[1], R, col, thr),
+            rg = region(arr, R, thr, reach);
+          let miss = "";
+          if (!rg) miss = "colour changed";
+          else if (
+            sideRun(
+              arr,
+              R,
+              thr,
+              rg.a,
+              rg.b,
+              Math.max(3, Math.round(refW * 0.6)),
+            )
+          )
+            miss = "junction or parallel feature";
+          else if (rg.w / refW < 0.5 || rg.w / refW > 1.8)
+            miss = "width changed";
+          if (miss) {
+            if (++bad >= 2) {
+              why = miss;
+              break;
+            }
+            pos = [bx, by];
+            pts.push(pos);
+            continue;
+          }
+          bad = 0;
+          const cor = Math.max(-2.5, Math.min(2.5, rg.mid)),
+            cen = [bx - dir[1] * cor, by + dir[0] * cor],
+            vx = cen[0] - pos[0],
+            vy = cen[1] - pos[1],
+            vl = Math.hypot(vx, vy) || 1,
+            nx = dir[0] * 0.7 + (vx / vl) * 0.3,
+            ny = dir[1] * 0.7 + (vy / vl) * 0.3,
+            nl = Math.hypot(nx, ny) || 1,
+            s = smp(img, cen[0], cen[1], [0, 0, 0]);
+          dir = [nx / nl, ny / nl];
+          if (s) for (let k = 0; k < 3; k++) col[k] += (s[k] - col[k]) * 0.04;
+          refW = refW * 0.9 + rg.w * 0.1;
+          pos = cen;
+          pts.push(pos);
+        }
+        if (!why) why = "step limit";
+        const back = why.startsWith("window") ? 0 : bad + AUTO.back;
+        pts.length = Math.max(1, pts.length - back);
+        const sp = dp(pts, 1.2);
+        if (pts.length < 4 || sp.length < 2) {
+          AUTO.g = null;
+          msg("autocomplete: " + why);
+          draw();
+          return;
+        }
+        const out = sp.slice(1).map((q) => ({
+          x: (img.x0 + q[0]) / W + off[0],
+          y: (img.y0 + q[1]) / W + off[1],
+        }));
+        let tot = 0,
+          pa = { lat: LAT(l.y), lon: LON(l.x) };
+        for (const q of out) {
+          const pb = { lat: LAT(q.y), lon: LON(q.x) };
+          tot += mdist(pa, pb);
+          pa = pb;
+        }
+        AUTO.g = { pts: out, len: fm(tot), why };
+        msg(
+          "autocomplete stopped: " +
+            why +
+            ". can be inaccurate, check the imagery",
+        );
+        draw();
+      }
+
+      function autoClear() {
+        clearTimeout(AUTO.tm);
+        AUTO.tm = 0;
+        AUTO.g = null;
+        AUTO.sig = "";
+        draw();
+      }
+
+      function autoSync() {
+        const ok =
+          AUTO.en &&
+          tool == "way" &&
+          draft.length >= 2 &&
+          src != "none" &&
+          V.z >= 16;
+        if (!ok) {
+          if (AUTO.g || AUTO.sig) autoClear();
+          return;
+        }
+        const l = draft[draft.length - 1],
+          sig =
+            draft.length +
+            ":" +
+            l.x +
+            ":" +
+            l.y +
+            ":" +
+            src +
+            ":" +
+            Math.round(V.z);
+        if (sig == AUTO.sig) return;
+        AUTO.sig = sig;
+        AUTO.g = null;
+        AUTO.tries = 0;
+        clearTimeout(AUTO.tm);
+        AUTO.tm = setTimeout(autoRun, 60);
+      }
+
+      function autoToggle() {
+        AUTO.en = !AUTO.en;
+        localStorage.setItem("ac", AUTO.en ? "1" : "0");
+        autoClear();
+        msg("autocomplete " + (AUTO.en ? "on" : "off"));
+      }
+
+      function autoAccept() {
+        const a = AUTO.g;
+        if (!a || tool != "way" || !draft.length) return;
+        if (!AUTO.ack) {
+          if (
+            !confirm(
+              "autocomplete is a guess from imagery colour and can be wrong. check every node against the imagery before uploading!! accept?",
+            )
+          )
+            return;
+          AUTO.ack = 1;
+        }
+        for (const p of a.pts) draft.push({ x: p.x, y: p.y });
+        AUTO.g = null;
+        AUTO.sig = "";
+        hov = null;
+        draw();
+        msg(
+          "accepted " +
+            a.pts.length +
+            " points, check them against the imagery or trace",
+        );
+      }
+
+      function autoDraw(S, ox, oy) {
+        const a = AUTO.g;
+        if (!a || !draft.length) return;
+        const l = draft[draft.length - 1],
+          t = a.pts[a.pts.length - 1],
+          tx = t.x * S + ox,
+          ty = t.y * S + oy,
+          l1 =
+            "tab accept " + a.pts.length + " pts, " + a.len + " | esc dismiss",
+          l2 = "may be inaccurate, check against imagery";
+        g.save();
+        g.strokeStyle = g.fillStyle = dm ? "#ff0" : "#d60";
+        g.globalAlpha = 0.65;
+        g.lineWidth = 4;
+        g.setLineDash([8, 6]);
+        g.beginPath();
+        g.moveTo(l.x * S + ox, l.y * S + oy);
+        for (const p of a.pts) g.lineTo(p.x * S + ox, p.y * S + oy);
+        g.stroke();
+        g.setLineDash([]);
+        g.beginPath();
+        g.arc(tx, ty, 5, 0, 7);
+        g.fill();
+        g.globalAlpha = 1;
+        g.font = "11px monospace";
+        const w =
+            Math.max(g.measureText(l1).width, g.measureText(l2).width) + 10,
+          bx = Math.max(2, Math.min(tx + 10, CW - w - 2)),
+          by = Math.max(2, Math.min(ty - 36, CH - 34));
+        g.fillStyle = dm ? "#000" : "#fff";
+        g.fillRect(bx, by, w, 30);
+        g.strokeStyle = dm ? "#ff0" : "#d60";
+        g.lineWidth = 1;
+        g.strokeRect(bx + 0.5, by + 0.5, w - 1, 29);
+        g.fillStyle = dm ? "#fff" : "#000";
+        g.fillText(l1, bx + 5, by + 12);
+        g.fillStyle = dm ? "#fc3" : "#a60";
+        g.fillText(l2, bx + 5, by + 25);
+        g.restore();
+      }
       function draw() {
         if (!raf) raf = requestAnimationFrame(paint);
       }
@@ -934,7 +1368,9 @@ made with love by <a href="https://cloudlull.fyi">cloudlull collective</a>.
         }
         if (L.n) nts(S, ox, oy);
         over(S, ox, oy);
+        autoDraw(S, ox, oy);
         scalebar();
+        autoSync();
       }
 
       function zoomAt(x, y, z) {
@@ -5417,6 +5853,11 @@ made with love by <a href="https://cloudlull.fyi">cloudlull collective</a>.
         if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
         const k = e.key,
           ctl = e.ctrlKey || e.metaKey;
+        if (k == "Tab" && !ctl && AUTO.g) {
+          e.preventDefault();
+          autoAccept();
+          return;
+        }
         if (ctl) {
           if (k == "z") {
             e.preventDefault();
@@ -5445,6 +5886,11 @@ made with love by <a href="https://cloudlull.fyi">cloudlull collective</a>.
             msg("move cancelled");
             return;
           }
+          if (AUTO.g) {
+            AUTO.g = null;
+            draw();
+            return;
+          }
           if (draft.length) {
             draft = [];
             draw();
@@ -5462,6 +5908,7 @@ made with love by <a href="https://cloudlull.fyi">cloudlull collective</a>.
           } else del();
         } else if (k == "z") zoomSel();
         else if (k == "p") openPick();
+        else if (k == "t") autoToggle();
         else if (k == "1") setTool("node");
         else if (k == "2") setTool("way");
         else if (k == "3") setTool("area");
@@ -5470,8 +5917,7 @@ made with love by <a href="https://cloudlull.fyi">cloudlull collective</a>.
         else if (k == "x") split();
         else if (k == "d") disconnect();
         else if (k == "v") reverse();
-        else if (k == "s")
-          straighten(); // else if else if else if else if else if else if else if else if else if else if else if else if else if else if
+        else if (k == "s") straighten();
         else if (k == "o") circularize();
         else if (k == "q") square();
         else if (k == "m") startMove();
@@ -5490,12 +5936,6 @@ made with love by <a href="https://cloudlull.fyi">cloudlull collective</a>.
         else if (k == "h") pane("hl");
         else if (k == "+" || k == "=") zoomAt(CW / 2, CH / 2, V.z + 1);
         else if (k == "-") zoomAt(CW / 2, CH / 2, V.z - 1);
-      });
-      addEventListener("beforeunload", (e) => {
-        if (pending()) {
-          e.preventDefault();
-          e.returnValue = "";
-        }
       });
 
       const HR = /^#(\d+(?:\.\d+)?)\/(-?\d+(?:\.\d+)?)\/(-?\d+(?:\.\d+)?)$/;
