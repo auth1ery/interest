@@ -1,0 +1,296 @@
+/*
+  interest, the free experimental editor for OpenStreetMap
+  Copyright (C) 2026 ivy lopez
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation, either version 3 of the License, or
+  (at your option) any later version.
+
+  This program is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  GNU General Public License for more details.
+
+  You should have received a copy of the GNU General Public License
+  along with this program.  If not, see <https://www.gnu.org/licenses/>.
+*/
+
+// api.js - osm api: calls, merge, loading, refresh, hash
+
+function changed(keep) {
+  P.c = P.m = P.d = 0;
+  for (const m of [nodes, ways, rels])
+    m.forEach((o) => {
+      if (o.st == 2) P.c++;
+      else if (o.st == 1) P.m++;
+      else if (o.st == 3) P.d++;
+    });
+  rebuildRel();
+  const n = P.c + P.m + P.d;
+  document.querySelectorAll("[data-a=save]").forEach((b) => {
+    b.textContent = "save (" + n + ")";
+    b.disabled = !n;
+    b.hidden = !n && b.parentNode.id == "bb";
+  });
+  document.querySelectorAll("[data-a=redo]").forEach((b) => {
+    b.disabled = !redoS.length;
+  });
+  document.querySelectorAll("[data-a=undo]").forEach((b) => {
+    b.disabled = !hist.length;
+  });
+  if (!n && view == "save") view = "sel";
+  if (keep) rab();
+  else rsel();
+  draw();
+  saveDraft();
+}
+
+const pending = () => P.c + P.m + P.d > 0;
+
+async function call(m, p, o = {}) {
+  const h = {};
+  if (o.auth && tok) h.Authorization = "Bearer " + tok;
+  if (o.ct) h["Content-Type"] = o.ct;
+  const r = await fetch(C.api + "/api/0.6" + p, {
+    method: m,
+    headers: h,
+    body: o.body,
+  });
+  if (!r.ok) {
+    const t = await r.text();
+    const e = new Error(r.status + " " + t.slice(0, 160));
+    e.s = r.status;
+    throw e;
+  }
+  return r;
+}
+
+function merge(j) {
+  for (const o of j.elements) {
+    if (o.type == "node") {
+      const n = nodes.get(o.id);
+      if (n && n.st) continue;
+      nodes.set(o.id, {
+        id: o.id,
+        lat: o.lat,
+        lon: o.lon,
+        x: X(o.lon),
+        y: Y(o.lat),
+        v: o.version,
+        ...editMeta(o),
+        t: o.tags || {},
+        st: 0,
+      });
+    } else if (o.type == "way") {
+      const w = ways.get(o.id);
+      if (w && w.st) continue;
+      ways.set(o.id, {
+        id: o.id,
+        v: o.version,
+        ...editMeta(o),
+        n: o.nodes,
+        t: o.tags || {},
+        st: 0,
+      });
+    } else if (o.type == "relation") {
+      const r = rels.get(o.id);
+      if (r && r.st) continue;
+      rels.set(o.id, {
+        id: o.id,
+        v: o.version,
+        ...editMeta(o),
+        t: o.tags || {},
+        m: o.members.map((m) => ({
+          type: m.type,
+          ref: m.ref,
+          role: m.role || "",
+        })),
+        st: 0,
+      });
+      for (const m of o.members) rel.add(m.type[0] + m.ref);
+    }
+  }
+  RV++;
+}
+
+const bb = (z, x, y) => {
+  const n = 1 << z;
+  return [LON(x / n), LAT((y + 1) / n), LON((x + 1) / n), LAT(y / n)]
+    .map((v) => v.toFixed(6))
+    .join(",");
+};
+
+const dataJob = (z, x, y) => ({
+  key: "d" + z + "/" + x + "/" + y,
+  run: async () => {
+    let r;
+    try {
+      r = await call("GET", "/map.json?bbox=" + bb(z, x, y));
+    } catch (er) {
+      if (er.s == 400 && z < 18) {
+        for (let i = 0; i < 4; i++)
+          enq(dataJob(z + 1, x * 2 + (i & 1), y * 2 + (i >> 1)));
+        return;
+      }
+      throw er;
+    }
+    merge(await r.json());
+    dcount++;
+    draw();
+  },
+});
+
+const trkJob = (z, x, y) => ({
+  key: "t" + z + "/" + x + "/" + y,
+  run: async () => {
+    const k = "t" + z + "/" + x + "/" + y,
+      b = bb(z, x, y),
+      a = [];
+    for (let p = 0; p < 2; p++) {
+      const r = await call("GET", "/trackpoints?bbox=" + b + "&page=" + p);
+      const t = new DOMParser()
+        .parseFromString(await r.text(), "text/xml")
+        .getElementsByTagName("trkpt");
+      for (let i = 0; i < t.length; i++)
+        a.push(X(+t[i].getAttribute("lon")), Y(+t[i].getAttribute("lat")));
+      if (t.length < 5000) break;
+    }
+    trk.set(k, Float64Array.from(a));
+    if (trk.size > 80) {
+      const o = trk.keys().next().value;
+      trk.delete(o);
+      done.delete(o);
+    }
+    draw();
+  },
+});
+
+function enq(j) {
+  if (done.has(j.key)) return;
+  done.add(j.key);
+  jq.push(j);
+  pump();
+}
+
+function pump() {
+  while (act < 3 && jq.length && Date.now() >= hold) {
+    const j = jq.shift();
+    act++;
+    j.run()
+      .catch((x) => {
+        done.delete(j.key);
+        hold = Date.now() + 4000;
+        msg("load failed: " + x.message);
+        setTimeout(refresh, 4100);
+      })
+      .finally(() => {
+        act--;
+        pump();
+      });
+  }
+}
+
+function cells(z, cap) {
+  const n = 1 << z,
+    S = SC();
+  const x0 = Math.floor((V.x - CW / 2 / S) * n),
+    x1 = Math.floor((V.x + CW / 2 / S) * n);
+  const y0 = Math.max(0, Math.floor((V.y - CH / 2 / S) * n)),
+    y1 = Math.min(n - 1, Math.floor((V.y + CH / 2 / S) * n));
+  if ((x1 - x0 + 1) * (y1 - y0 + 1) > cap) return null;
+  const r = [],
+    cx = V.x * n,
+    cy = V.y * n;
+  for (let x = x0; x <= x1; x++)
+    if (x >= 0 && x < n) for (let y = y0; y <= y1; y++) r.push([x, y]);
+  return r.sort(
+    (a, b) =>
+      (a[0] + 0.5 - cx) ** 2 +
+      (a[1] + 0.5 - cy) ** 2 -
+      ((b[0] + 0.5 - cx) ** 2 + (b[1] + 0.5 - cy) ** 2),
+  );
+}
+
+function refresh() {
+  clearTimeout(rt);
+  rt = setTimeout(doRefresh, 250);
+}
+
+function hashSync() {
+  const h =
+      "#" +
+      V.z.toFixed(2) +
+      "/" +
+      LAT(V.y).toFixed(5) +
+      "/" +
+      LON(V.x).toFixed(5),
+    id =
+      sel && (sel.t == "n" || sel.t == "w" || sel.t == "r") && sel.id > 0
+        ? "&id=" + sel.t + sel.id
+        : "";
+  // keep history.state: mobile.js uses it for the back button
+  history.replaceState(history.state, "", h + id);
+  localStorage.setItem("v", h);
+}
+
+function doRefresh() {
+  jq.forEach((j) => done.delete(j.key));
+  jq.length = 0;
+  hashSync();
+  if (dcount > 60 && !pending()) wipe();
+  const m = [];
+  if (L.d) {
+    if (V.z < 16) m.push("zoom in to load data");
+    else {
+      const cl = cells(16, 20);
+      if (!cl) m.push("zoom in more to load data");
+      else cl.forEach(([x, y]) => enq(dataJob(16, x, y)));
+    }
+  }
+  if (L.t) {
+    const z = V.z >= 16 ? 16 : 14,
+      cl = V.z >= 13 ? cells(z, 12) : null;
+    if (!cl) m.push("zoom in to load traces");
+    else cl.forEach(([x, y]) => enq(trkJob(z, x, y)));
+  }
+  if (L.n && V.z >= 12) loadNotes();
+  $("zs").textContent = m.join(", ");
+}
+
+const HR =
+  /^#(\d+(?:\.\d+)?)\/(-?\d+(?:\.\d+)?)\/(-?\d+(?:\.\d+)?)(?:&id=([nwr])(\d+))?$/;
+
+const HI = /^#id=([nwr])(\d+)$/;
+
+function hashObj() {
+  const a = location.hash.match(HR),
+    b = location.hash.match(HI),
+    m = a && a[4] ? [a[4], a[5], 0] : b ? [b[1], b[2], 1] : null;
+  if (m)
+    goObj(
+      { n: "node", w: "way", r: "relation" }[m[0]],
+      +m[1],
+      el("div"),
+      !!m[2],
+    );
+}
+
+addEventListener("hashchange", () => {
+  const m = location.hash.match(HR);
+  if (m) jump(+m[2], +m[3], +m[1]);
+  hashObj();
+});
+
+function wipe() {
+  nodes.clear();
+  ways.clear();
+  rel.clear();
+  rels.clear();
+  hist.length = 0;
+  dcount = 0;
+  BV++;
+  for (const k of [...done]) if (k[0] == "d") done.delete(k);
+  if (sel && sel.t != "o") sel = null;
+  rsel();
+}

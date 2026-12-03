@@ -1,0 +1,111 @@
+/*
+  interest, the free experimental editor for OpenStreetMap
+  Copyright (C) 2026 ivy lopez
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation, either version 3 of the License, or
+  (at your option) any later version.
+
+  This program is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  GNU General Public License for more details.
+
+  You should have received a copy of the GNU General Public License
+  along with this program.  If not, see <https://www.gnu.org/licenses/>.
+*/
+
+// notes.js - osm notes
+
+const pn = (f) => {
+  const p = f.properties,
+    [lon, lat] = f.geometry.coordinates;
+  return {
+    id: p.id,
+    lat,
+    lon,
+    x: X(lon),
+    y: Y(lat),
+    open: p.status == "open",
+    c: p.comments || [],
+  };
+};
+
+async function loadNotes() {
+  const my = ++nt,
+    S = SC();
+  const b = [
+    LON(V.x - CW / 2 / S),
+    LAT(V.y + CH / 2 / S),
+    LON(V.x + CW / 2 / S),
+    LAT(V.y - CH / 2 / S),
+  ]
+    .map((v) => v.toFixed(5))
+    .join(",");
+  try {
+    const j = await (
+      await call("GET", "/notes.json?limit=100&closed=0&bbox=" + b)
+    ).json();
+    if (my != nt) return;
+    notes.clear();
+    for (const f of j.features) notes.set(f.properties.id, pn(f));
+    if (sel && sel.t == "o" && !notes.has(sel.id)) notes.set(sel.id, sel.o);
+    draw();
+  } catch (x) {
+    if (my == nt) msg("notes failed: " + x.message);
+  }
+}
+
+async function postNote(text) {
+  text = text.trim();
+  if (!text) {
+    msg("empty note");
+    return;
+  }
+  const p = new URLSearchParams({
+    lat: LAT(pnote.y).toFixed(7),
+    lon: LON(pnote.x).toFixed(7),
+    text,
+  });
+  try {
+    const n = pn(
+      await (await call("POST", "/notes.json?" + p, { auth: 1 })).json(),
+    );
+    notes.set(n.id, n);
+    setTool("sel");
+    select("o", n.id, n);
+    sheet(1);
+    msg("note " + n.id + " created");
+  } catch (x) {
+    msg("note failed: " + x.message);
+  }
+}
+
+async function nact(n, a, text) {
+  if (!need()) return;
+  if (a == "comment" && !text.trim()) {
+    msg("empty comment");
+    return;
+  }
+  try {
+    const m = pn(
+      await (
+        await call(
+          "POST",
+          "/notes/" +
+            n.id +
+            "/" +
+            a +
+            ".json?" +
+            new URLSearchParams({ text: text.trim() }),
+          { auth: 1 },
+        )
+      ).json(),
+    );
+    notes.set(m.id, m);
+    select("o", m.id, m);
+  } catch (x) {
+    msg("note action failed: " + x.message);
+  }
+}

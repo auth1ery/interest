@@ -11,14 +11,14 @@ routes = [
 [vars]
 OSM_CLIENT_ID = "93TsQchyUt4mZKvFkyJuugYyfvMuISZzO9eZvQfsrp4"
 
-[build]
-command = "mkdir -p dist && npx html-minifier-terser --collapse-whitespace --remove-comments --minify-css true --minify-js true src/index.html -o dist/index.html"
-watch_dir = "src"
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = ["/"]
 
 [placement]
 mode = "smart"
 
 [define]
-BUILD_TIME = "'2026-12-01'"
-APP_VERSION = "'0.1.0-beta.1'"
-
+BUILD_TIME = "'2026-12-02'"
+APP_VERSION = "'0.2.0-beta.1'"

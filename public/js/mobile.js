@@ -1,0 +1,332 @@
+/*
+  interest, the free experimental editor for OpenStreetMap
+  Copyright (C) 2026 ivy lopez
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation, either version 3 of the License, or
+  (at your option) any later version.
+
+  This program is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  GNU General Public License for more details.
+
+  You should have received a copy of the GNU General Public License
+  along with this program.  If not, see <https://www.gnu.org/licenses/>.
+*/
+
+// mobile.js - the whole mobile system because mobile users exist (unfortunately)
+
+const MQ = matchMedia("(pointer:coarse),(max-width:700px)");
+
+const MOB = () => MQ.matches;
+
+// true when the last pointer to touch the canvas was a finger or pen.
+// fingers are fat, so hit testing uses bigger radii (see hit() in edit.js)
+let TOUCH = false;
+
+const buzz = (ms = 12) => {
+  try {
+    if (navigator.vibrate) navigator.vibrate(ms);
+  } catch (e) {}
+};
+
+// ---- toast ------------------------------------------------------------
+
+let toastT = 0;
+
+// toast("saved"), toast("update ready", 0, { label: "reload", fn })
+// ms = 0 keeps it up until replaced or dismissed
+function toast(s, ms = 2800, act) {
+  const t = $("toast");
+  if (!t) return;
+  clearTimeout(toastT);
+  t.textContent = s;
+  t.classList.toggle("act", !!act);
+  if (act)
+    t.append(
+      " ",
+      el("button", {
+        textContent: act.label,
+        onclick: () => {
+          t.hidden = true;
+          act.fn();
+        },
+      }),
+    );
+  t.hidden = false;
+  if (ms) toastT = setTimeout(() => (t.hidden = true), ms);
+}
+
+// ---- back button ------------------------------------------------------
+// android back / swipe back should close the sheet or pane, not leave the app.
+// we push one dummy history entry while anything is open.
+
+let uiEntry = false,
+  uiSkip = 0;
+
+function uiPush() {
+  if (!MOB() || uiEntry) return;
+  history.pushState({ ui: 1 }, "", location.href);
+  uiEntry = true;
+}
+
+function uiPop() {
+  if (!uiEntry) return;
+  uiEntry = false;
+  uiSkip++;
+  history.back();
+}
+
+addEventListener("popstate", () => {
+  if (uiSkip) {
+    uiSkip--;
+    return;
+  }
+  if (!uiEntry) return;
+  uiEntry = false;
+  closeOverlays();
+});
+
+// close the popup, the pane and the sheet. used by the back button
+function closeOverlays() {
+  $("pk").hidden = true;
+  if (pcur) pane("");
+  if (sheetOn) {
+    if (view == "save") view = "sel";
+    pnote = null;
+    sheet(0);
+    rsel();
+    draw();
+  }
+}
+
+// ---- keeping the selection visible -----------------------------------
+
+// pan the map if the selection is outside the (now smaller) visible map
+function ensureVisible() {
+  if (!MOB() || !sel) return;
+  const o = selo();
+  if (!o) return;
+  let u, v;
+  if (sel.t == "n" || sel.t == "o") {
+    u = o.x;
+    v = o.y;
+  } else if (sel.t == "w") {
+    if (sel.at) [u, v] = sel.at;
+    else {
+      wbb(o);
+      u = (o.b[0] + o.b[2]) / 2;
+      v = (o.b[1] + o.b[3]) / 2;
+    }
+  } else return;
+  const [x, y] = u2s(u, v),
+    m = 36;
+  if (x > m && x < CW - m && y > m && y < CH - m) return;
+  const S = SC();
+  V.x += (x - CW / 2) / S;
+  V.y += (y - CH / 2) / S;
+  clampV();
+  draw();
+  refresh();
+}
+
+// ---- + button (crosshair) --------------------------------------------
+
+function plus() {
+  if (!need()) return;
+  const [u, v] = s2u(CW / 2, CH / 2),
+    o = selo();
+  if (sel && sel.t == "w" && o && sel.at) {
+    begin();
+    const n = place(sel.at[0], sel.at[1], nearSeg(o, sel.at[0], sel.at[1]));
+    changed();
+    select("n", n.id);
+    buzz();
+    return;
+  }
+  const on = sel && sel.t == "n" && o;
+  const h = hit(CW / 2, CH / 2, 0, on ? o.id : undefined, 1);
+  if (on) {
+    const e = endWay(o),
+      free = !inWaysList(o.id).length;
+    if (e || free) {
+      begin();
+      const n = place(u, v, h);
+      if (e) {
+        rec("w", e.w.id);
+        if (e.start) e.w.n.unshift(n.id);
+        else e.w.n.push(n.id);
+        touch(e.w);
+      } else {
+        const wid = nid--;
+        rec("w", wid);
+        ways.set(wid, { id: wid, v: 0, n: [o.id, n.id], t: {}, st: 2 });
+      }
+      BV++;
+      changed();
+      select("n", n.id);
+      buzz();
+      return;
+    }
+  }
+  if (h && h.k == "n") {
+    select("n", h.o.id);
+    return;
+  }
+  begin();
+  const n = place(u, v, h);
+  changed();
+  select("n", n.id);
+  buzz();
+}
+
+// what the crosshair would snap to, for the indicator drawn in over()
+let ch = { t: 0, h: null },
+  cht = 0;
+
+function crossHit() {
+  if (!tok || (sel && sel.t == "w" && sel.at)) return null;
+  const now = Date.now();
+  if (now - ch.t > 100)
+    ch = {
+      t: now,
+      h: hit(CW / 2, CH / 2, 0, sel && sel.t == "n" ? sel.id : undefined, 1),
+    };
+  else {
+    clearTimeout(cht);
+    cht = setTimeout(draw, 120);
+  }
+  return ch.h;
+}
+
+// ---- sheet and action bar --------------------------------------------
+
+let sheetOn = false;
+
+function sheet(v) {
+  sheetOn = !!v;
+  $("sb").className = v ? "open" : "";
+  if (v) uiPush();
+  else if (!pcur) uiPop();
+  rab();
+  if (v) {
+    $("sb").scrollTop = 0;
+    setTimeout(ensureVisible, 80);
+  }
+}
+
+// the strip under the map: what is selected, and the usual buttons
+function rab() {
+  const d = $("ab"),
+    o = sel ? selo() : null;
+  d.hidden = !o || sheetOn;
+  if (d.hidden) return;
+  d.textContent = "";
+  if (sel.t == "o") {
+    d.append(
+      el("div", { className: "abt", textContent: "note " + sel.id }),
+      el("button", {
+        textContent: "open",
+        onclick: () => {
+          sheet(1);
+          rsel();
+        },
+      }),
+    );
+    return;
+  }
+  const kn = sel.t == "n" ? "node" : sel.t == "w" ? "way" : "relation";
+  d.append(
+    el(
+      "div",
+      { className: "abt" },
+      title(o, kn) + (sel.t == "w" ? " (" + meas(o) + ")" : ""),
+      histLine(o),
+    ),
+    el("button", { textContent: "tags", onclick: () => acts.tags() }),
+    el("button", { textContent: "copy", onclick: () => acts.copy() }),
+    el("button", {
+      textContent: "paste",
+      onclick: () => acts.paste(),
+      disabled: !clip,
+    }),
+    el("button", { textContent: "delete", onclick: () => acts.del() }),
+    el("button", { textContent: "more", onclick: () => acts.more() }),
+  );
+}
+
+// ---- long press -------------------------------------------------------
+
+// list everything under the finger. fingers are fat, just like your mother (jk): wider radii than hit()
+function lpick(x, y) {
+  buzz(20);
+  const S = SC(),
+    ox = CW / 2 - V.x * S,
+    oy = CH / 2 - V.y * S,
+    it = [],
+    sv = V.z >= 17.5,
+    so = selNodes(),
+    rn = (TOUCH ? 28 : 20) ** 2,
+    rw = (TOUCH ? 22 : 14) ** 2;
+  notes.forEach((n) => {
+    const dx = n.x * S + ox - x,
+      dy = n.y * S + oy - y;
+    if (dx * dx + dy * dy < rn)
+      it.push(["note " + n.id, () => select("o", n.id, n)]);
+  });
+  nodes.forEach((n) => {
+    if (n.st == 3 || !(sv || n.st || has(n.t) || so.has(n.id))) return;
+    const dx = n.x * S + ox - x,
+      dy = n.y * S + oy - y;
+    if (dx * dx + dy * dy < rn)
+      it.push([title(n, "node"), () => select("n", n.id)]);
+  });
+  ways.forEach((w) => {
+    if (w.st == 3) return;
+    for (let i = 0; i < w.n.length - 1; i++) {
+      const a = nodes.get(w.n[i]),
+        e = nodes.get(w.n[i + 1]);
+      if (!a || !e) continue;
+      const r = sd(
+        x,
+        y,
+        a.x * S + ox,
+        a.y * S + oy,
+        e.x * S + ox,
+        e.y * S + oy,
+      );
+      if (r[0] < rw) {
+        it.push([
+          title(w, "way"),
+          () => select("w", w.id, null, [(r[1] - ox) / S, (r[2] - oy) / S]),
+        ]);
+        break;
+      }
+    }
+  });
+  if (!it.length) {
+    msg("nothing here");
+    return;
+  }
+  popup(it.slice(0, 8), x, y);
+}
+
+// ---- misc phone things ------------------------------------------------
+
+// crossing the breakpoint (rotating a tablet, resizing a window): relayout
+MQ.onchange = () => {
+  size();
+  rsel();
+};
+
+// ios does not resize the page for the keyboard: bring the field into view
+document.addEventListener("focusin", (e) => {
+  if (!MOB() || !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  setTimeout(() => {
+    try {
+      e.target.scrollIntoView({ block: "center", behavior: "smooth" });
+    } catch (x) {}
+  }, 300);
+});

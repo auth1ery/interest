@@ -1,0 +1,462 @@
+/*
+  interest, the free experimental editor for OpenStreetMap
+  Copyright (C) 2026 ivy lopez
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation, either version 3 of the License, or
+  (at your option) any later version.
+
+  This program is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  GNU General Public License for more details.
+
+  You should have received a copy of the GNU General Public License
+  along with this program.  If not, see <https://www.gnu.org/licenses/>.
+*/
+
+// multiselect.js - multi select and lasso
+
+const MS = new Set();
+
+let lasso = null,
+  MSMODE = false;
+
+function batch(fn) {
+  const h0 = hist.length;
+  fn();
+  if (hist.length - h0 < 2) return;
+  const merged = [],
+    seen = new Set();
+  for (const e of hist.splice(h0))
+    for (const r of e) {
+      const key = r[0] + r[1];
+      if (seen.has(key)) continue;
+      seen.add(key);
+      merged.push(r);
+    }
+  hist.push(merged);
+}
+
+function eachSel(t, fn, ks = [...MS]) {
+  const keep = sel;
+  for (const k of ks)
+    if (k[0] == t) {
+      sel = { t, id: +k.slice(1) };
+      fn();
+    }
+  sel = keep;
+}
+
+function msNodes() {
+  const s = new Set();
+  for (const k of MS) {
+    const id = +k.slice(1);
+    if (k[0] == "n") {
+      const n = nodes.get(id);
+      if (n && n.st != 3) s.add(id);
+    } else {
+      const w = ways.get(id);
+      if (w && w.st != 3) w.n.forEach((i) => s.add(i));
+    }
+  }
+  return s;
+}
+
+function msUnits() {
+  const r = [];
+  for (const k of MS) {
+    const id = +k.slice(1);
+    let ids;
+    if (k[0] == "n") {
+      const n = nodes.get(id);
+      if (!n || n.st == 3) continue;
+      ids = [id];
+    } else {
+      const w = ways.get(id);
+      if (!w || w.st == 3) continue;
+      ids = [...new Set(w.n)];
+    }
+    let x0 = 9,
+      y0 = 9,
+      x1 = -9,
+      y1 = -9;
+    for (const i of ids) {
+      const n = nodes.get(i);
+      if (!n) continue;
+      x0 = Math.min(x0, n.x);
+      x1 = Math.max(x1, n.x);
+      y0 = Math.min(y0, n.y);
+      y1 = Math.max(y1, n.y);
+    }
+    if (x1 >= x0) r.push({ ids, b: [x0, y0, x1, y1] });
+  }
+  return r;
+}
+
+function shiftIds(ids, dx, dy, done) {
+  for (const i of ids) {
+    if (done.has(i)) continue;
+    done.add(i);
+    const n = nodes.get(i);
+    if (!n) continue;
+    n.x += dx;
+    n.y += dy;
+    setLL(n);
+    touch(n);
+  }
+}
+
+function msAlign(m) {
+  if (!need()) return;
+  const u = msUnits();
+  if (u.length < 2) return;
+  const x0 = Math.min(...u.map((a) => a.b[0])),
+    y0 = Math.min(...u.map((a) => a.b[1])),
+    x1 = Math.max(...u.map((a) => a.b[2])),
+    y1 = Math.max(...u.map((a) => a.b[3])),
+    all = new Set();
+  u.forEach((a) => a.ids.forEach((i) => all.add(i)));
+  snap([...all].map((i) => ["n", i]));
+  const done = new Set();
+  for (const a of u) {
+    const dx =
+        m == "l"
+          ? x0 - a.b[0]
+          : m == "r"
+            ? x1 - a.b[2]
+            : m == "h"
+              ? (x0 + x1) / 2 - (a.b[0] + a.b[2]) / 2
+              : 0,
+      dy =
+        m == "t"
+          ? y0 - a.b[1]
+          : m == "b"
+            ? y1 - a.b[3]
+            : m == "v"
+              ? (y0 + y1) / 2 - (a.b[1] + a.b[3]) / 2
+              : 0;
+    shiftIds(a.ids, dx, dy, done);
+  }
+  BV++;
+  changed();
+}
+
+function msDist(ax) {
+  if (!need()) return;
+  const u = msUnits();
+  if (u.length < 3) {
+    msg("distribute needs 3+ objects");
+    return;
+  }
+  const i0 = ax == "h" ? 0 : 1,
+    mid = (a) => (a.b[i0] + a.b[i0 + 2]) / 2;
+  u.sort((a, b) => mid(a) - mid(b));
+  const first = mid(u[0]),
+    step = (mid(u[u.length - 1]) - first) / (u.length - 1),
+    all = new Set();
+  u.forEach((a) => a.ids.forEach((i) => all.add(i)));
+  snap([...all].map((i) => ["n", i]));
+  const done = new Set();
+  u.forEach((a, k) => {
+    const dv = first + step * k - mid(a);
+    shiftIds(a.ids, ax == "h" ? dv : 0, ax == "h" ? 0 : dv, done);
+  });
+  BV++;
+  changed();
+}
+
+function moveIds() {
+  if (MS.size > 1) return msNodes();
+  const o = selo();
+  return new Set(o ? (sel.t == "w" ? o.n : [o.id]) : []);
+}
+
+function startMove() {
+  if ((MS.size < 2 && (!selo() || sel.t == "o")) || !need()) return;
+  moveObj = 1;
+  c.style.cursor = "move";
+  msg("drag anywhere to move the selection, esc cancels");
+}
+
+function msFix() {
+  if (MS.size == 1) {
+    const k = [...MS][0];
+    MS.clear();
+    select(k[0], +k.slice(1));
+    return;
+  }
+  if (!MS.size) {
+    select(null);
+    return;
+  }
+  rsel();
+  draw();
+}
+
+function msClick(x, y) {
+  const h = hit(x, y, 0);
+  if (!h || h.k == "o") return false;
+  const key = (h.k == "n" ? "n" : "w") + h.o.id;
+  if (!MS.size && sel && (sel.t == "n" || sel.t == "w")) MS.add(sel.t + sel.id);
+  if (MS.has(key)) MS.delete(key);
+  else MS.add(key);
+  sel = null;
+  pnote = null;
+  msFix();
+  return true;
+}
+
+function lassoDone() {
+  const pts = lasso.pts;
+  lasso = null;
+  if (pts.length < 3) return;
+  const S = SC(),
+    ox = CW / 2 - V.x * S,
+    oy = CH / 2 - V.y * S,
+    inside = (n) => pip([n.x * S + ox, n.y * S + oy], pts),
+    add = new Set(),
+    covered = new Set();
+  ways.forEach((w) => {
+    if (w.st == 3 || (!has(w.t) && rel.has("w" + w.id))) return;
+    const ok = w.n.every((i) => {
+      const n = nodes.get(i);
+      return n && inside(n);
+    });
+    if (ok) {
+      add.add("w" + w.id);
+      w.n.forEach((i) => covered.add(i));
+    }
+  });
+  nodes.forEach((n) => {
+    if (n.st == 3 || covered.has(n.id) || !has(n.t) || !inside(n)) return;
+    add.add("n" + n.id);
+  });
+  if (!add.size) {
+    msg("nothing inside the lasso");
+    return;
+  }
+  if (!MS.size && sel && (sel.t == "n" || sel.t == "w")) MS.add(sel.t + sel.id);
+  add.forEach((k) => MS.add(k));
+  sel = null;
+  pnote = null;
+  msFix();
+}
+
+function msDraw(S, ox, oy) {
+  if (MS.size) {
+    g.save();
+    g.strokeStyle = g.fillStyle = "#f0f";
+    g.lineWidth = 5;
+    g.globalAlpha = 0.55;
+    for (const k of MS) {
+      const id = +k.slice(1);
+      if (k[0] == "w") {
+        const w = ways.get(id);
+        if (w && w.st != 3) {
+          wpath(w, S, ox, oy);
+          g.stroke();
+        }
+      } else {
+        const n = nodes.get(id);
+        if (n && n.st != 3)
+          g.fillRect(n.x * S + ox - 5, n.y * S + oy - 5, 10, 10);
+      }
+    }
+    g.restore();
+  }
+  if (lasso && lasso.pts.length > 1) {
+    g.save();
+    g.strokeStyle = "#f0f";
+    g.lineWidth = 1.5;
+    g.setLineDash([4, 4]);
+    g.beginPath();
+    lasso.pts.forEach((p, i) => {
+      if (i) g.lineTo(p.x, p.y);
+      else g.moveTo(p.x, p.y);
+    });
+    g.closePath();
+    g.stroke();
+    g.restore();
+  }
+}
+
+function mergeNodes(ids) {
+  if (!need()) return;
+  const ns = ids.map((i) => nodes.get(i)).filter((n) => n && n.st != 3);
+  if (ns.length < 2) {
+    msg("merge needs 2+ nodes");
+    return;
+  }
+  const keep =
+      ns.filter((n) => n.id > 0).sort((a, b) => a.id - b.id)[0] || ns[0],
+    gone = ns.filter((n) => n !== keep),
+    gs = new Set(gone.map((n) => n.id)),
+    sl = [["n", keep.id]];
+  gone.forEach((n) => sl.push(["n", n.id]));
+  for (const w of ways.values())
+    if (w.st != 3 && w.n.some((i) => gs.has(i))) sl.push(["w", w.id]);
+  rels.forEach((r) => {
+    if (r.st != 3 && r.m.some((m) => m.type == "node" && gs.has(m.ref)))
+      sl.push(["r", r.id]);
+  });
+  snap(sl);
+  if (keep.id < 0) {
+    keep.x = ns.reduce((s, n) => s + n.x, 0) / ns.length;
+    keep.y = ns.reduce((s, n) => s + n.y, 0) / ns.length;
+    setLL(keep);
+  }
+  keep.t = Object.assign({}, ...gone.map((n) => n.t), keep.t);
+  touch(keep);
+  for (const w of [...ways.values()]) {
+    if (w.st == 3 || !w.n.some((i) => gs.has(i))) continue;
+    const out = [];
+    for (const i of w.n) {
+      const j = gs.has(i) ? keep.id : i;
+      if (out[out.length - 1] != j) out.push(j);
+    }
+    w.n = out;
+    touch(w);
+    if (new Set(w.n).size < 2) rmWay(w);
+  }
+  rels.forEach((r) => {
+    if (r.st == 3) return;
+    let ch = 0;
+    for (const m of r.m)
+      if (m.type == "node" && gs.has(m.ref)) {
+        m.ref = keep.id;
+        ch = 1;
+      }
+    if (ch) touch(r);
+  });
+  gone.forEach((n) => rmN(n));
+  BV++;
+  changed();
+  select("n", keep.id);
+}
+
+function msMerge() {
+  const ids = [...MS].filter((k) => k[0] == "n").map((k) => +k.slice(1));
+  if (ids.length < 2) {
+    msg("select 2+ nodes with shift click or lasso");
+    return;
+  }
+  mergeNodes(ids);
+}
+
+function delAll() {
+  const ks = [...MS];
+  batch(() => {
+    eachSel("w", del, ks);
+    eachSel("n", del, ks);
+  });
+}
+
+function rmulti(d, back) {
+  const b = (l, f) => el("button", { textContent: l, onclick: f }),
+    row = (t, items) =>
+      el(
+        "div",
+        null,
+        el("small", { textContent: t + " " }),
+        ...items.map(([l, f]) => b(l, f)),
+      );
+  d.append(
+    back,
+    " ",
+    MS.size + " selected",
+    el("br"),
+    row("align", [
+      ["left", () => msAlign("l")],
+      ["right", () => msAlign("r")],
+      ["top", () => msAlign("t")],
+      ["bottom", () => msAlign("b")],
+      ["h center", () => msAlign("h")],
+      ["v center", () => msAlign("v")],
+    ]),
+    row("distribute", [
+      ["horizontal", () => msDist("h")],
+      ["vertical", () => msDist("v")],
+    ]),
+    row("shape", [
+      ["square", () => batch(() => eachSel("w", square))],
+      ["circularize", () => batch(() => eachSel("w", circularize))],
+      ["straighten", () => batch(() => eachSel("w", straighten))],
+      ["reverse", () => batch(() => eachSel("w", reverse))],
+      ["align in line", () => alignLine(msNodes())],
+    ]),
+    row("transform", [
+      ["move", startMove],
+      ["rotate", () => xform("rot")],
+      ["scale", () => xform("scale")],
+    ]),
+    row("edit", [
+      ["merge nodes", msMerge],
+      [
+        "paste tags",
+        () =>
+          batch(() => {
+            const ks = [...MS];
+            eachSel("n", pasteTags, ks);
+            eachSel("w", pasteTags, ks);
+          }),
+      ],
+      ["delete", delAll],
+    ]),
+  );
+}
+
+$("mw").addEventListener(
+  "pointerdown",
+  (e) => {
+    if (
+      e.target !== c ||
+      tool != "sel" ||
+      e.button != 0 ||
+      moveObj ||
+      !(e.shiftKey || MSMODE)
+    )
+      return;
+    e.stopImmediatePropagation();
+    c.setPointerCapture(e.pointerId);
+    lasso = {
+      id: e.pointerId,
+      x: e.offsetX,
+      y: e.offsetY,
+      mv: 0,
+      pts: [{ x: e.offsetX, y: e.offsetY }],
+    };
+  },
+  true,
+);
+
+$("mw").addEventListener(
+  "pointermove",
+  (e) => {
+    if (!lasso || e.pointerId != lasso.id) return;
+    e.stopImmediatePropagation();
+    if (Math.hypot(e.offsetX - lasso.x, e.offsetY - lasso.y) > 6) lasso.mv = 1;
+    const p = lasso.pts[lasso.pts.length - 1];
+    if (Math.hypot(e.offsetX - p.x, e.offsetY - p.y) > 3) {
+      lasso.pts.push({ x: e.offsetX, y: e.offsetY });
+      draw();
+    }
+  },
+  true,
+);
+
+const lassoEnd = (e) => {
+  if (!lasso || e.pointerId != lasso.id) return;
+  e.stopImmediatePropagation();
+  const l = lasso;
+  if (!l.mv) {
+    lasso = null;
+    msClick(l.x, l.y);
+  } else lassoDone();
+  draw();
+};
+
+$("mw").addEventListener("pointerup", lassoEnd, true);
+
+$("mw").addEventListener("pointercancel", lassoEnd, true);

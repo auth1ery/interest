@@ -1,0 +1,188 @@
+/*
+  interest, the free experimental editor for OpenStreetMap
+  Copyright (C) 2026 ivy lopez
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation, either version 3 of the License, or
+  (at your option) any later version.
+
+  This program is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  GNU General Public License for more details.
+
+  You should have received a copy of the GNU General Public License
+  along with this program.  If not, see <https://www.gnu.org/licenses/>.
+*/
+
+// labels.js - labels, arrows, points of interest
+
+function poi(t) {
+  if (t.amenity) return [PGL[t.amenity] || "o", "#c60"];
+  if (t.shop) return ["s", "#a0a"];
+  if (t.tourism) return [t.tourism == "hotel" ? "h" : "i", "#07a"];
+  if (t.leisure) return ["l", "#080"];
+  if (t.highway == "bus_stop") return ["b", "#06c"];
+  if (/^(station|halt|tram_stop)$/.test(t.railway || "")) return ["T", "#06c"];
+  if (t.emergency) return ["!", "#c00"];
+  if (t.historic) return ["h", "#840"];
+  if (t.natural == "peak") return ["^", "#840"];
+  if (t.natural == "tree") return ["*", "#080"];
+  return null;
+}
+
+function arrows(w, od, S, ox, oy) {
+  g.fillStyle = dm ? "#fff" : "#000";
+  g.globalAlpha = 0.7;
+  let acc = 30;
+  for (let i = 0; i < w.n.length - 1; i++) {
+    const a = nodes.get(w.n[i]),
+      e = nodes.get(w.n[i + 1]);
+    if (!a || !e) continue;
+    const sx = a.x * S + ox,
+      sy = a.y * S + oy,
+      ex = e.x * S + ox,
+      ey = e.y * S + oy,
+      len = Math.hypot(ex - sx, ey - sy);
+    if (len < 1) continue;
+    const ang = Math.atan2(ey - sy, ex - sx) + (od < 0 ? Math.PI : 0);
+    let d = acc;
+    for (; d < len; d += 70) {
+      const px = sx + ((ex - sx) * d) / len,
+        py = sy + ((ey - sy) * d) / len;
+      if (px < -9 || px > CW + 9 || py < -9 || py > CH + 9) continue;
+      g.save();
+      g.translate(px, py);
+      g.rotate(ang);
+      g.beginPath();
+      g.moveTo(5, 0);
+      g.lineTo(-4, -4);
+      g.lineTo(-2, 0);
+      g.lineTo(-4, 4);
+      g.closePath();
+      g.fill();
+      g.restore();
+    }
+    acc = d - len;
+  }
+  g.globalAlpha = 1;
+}
+
+function labels(S, ox, oy) {
+  if (V.z < 16.5) return;
+  const x0 = V.x - CW / 2 / S,
+    x1 = V.x + CW / 2 / S,
+    y0 = V.y - CH / 2 / S,
+    y1 = V.y + CH / 2 / S,
+    fg = dm ? "#fff" : "#222",
+    halo = dm ? "#000" : "#fff",
+    boxes = [];
+  const free = (x, y, w, h) => {
+    for (const b of boxes)
+      if (x < b[0] + b[2] && x + w > b[0] && y < b[1] + b[3] && y + h > b[1])
+        return false;
+    boxes.push([x, y, w, h]);
+    return true;
+  };
+  const word = (s, x, y, ang, col) => {
+    g.save();
+    g.translate(x, y);
+    g.rotate(ang);
+    g.lineWidth = 3;
+    g.strokeStyle = halo;
+    g.strokeText(s, 0, 0);
+    g.fillStyle = col;
+    g.fillText(s, 0, 0);
+    g.restore();
+  };
+  g.save();
+  g.font = "11px monospace";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.lineJoin = "round";
+  nodes.forEach((n) => {
+    if (n.st == 3 || n.x < x0 || n.x > x1 || n.y < y0 || n.y > y1) return;
+    if (!has(n.t)) return;
+    const x = n.x * S + ox,
+      y = n.y * S + oy,
+      p = V.z >= 17 ? poi(n.t) : null;
+    if (p) {
+      g.fillStyle = p[1];
+      g.beginPath();
+      g.arc(x, y, 7, 0, 7);
+      g.fill();
+      g.fillStyle = "#fff";
+      g.fillText(p[0], x, y + 0.5);
+      free(x - 8, y - 8, 16, 16);
+    }
+    const s =
+      (V.z >= 17.5 && n.t.name) || (V.z >= 18 && n.t["addr:housenumber"]) || "";
+    if (!s) return;
+    const w = g.measureText(s).width;
+    if (free(x - w / 2 - 2, y + (p ? 9 : 4), w + 4, 13))
+      word(s, x, y + (p ? 15 : 10), 0, fg);
+  });
+  ways.forEach((w) => {
+    if (w.st == 3 || w.n.length < 2 || !has(w.t)) return;
+    wbb(w);
+    const b = w.b,
+      t = w.t;
+    if (b[2] < x0 || b[0] > x1 || b[3] < y0 || b[1] > y1) return;
+    const od =
+      t.oneway == "-1"
+        ? -1
+        : t.oneway == "yes" ||
+            t.oneway == "1" ||
+            t.oneway == "true" ||
+            t.junction == "roundabout"
+          ? 1
+          : 0;
+    if (od && t.highway) arrows(w, od, S, ox, oy);
+    const ar = isArea(w),
+      s = ar
+        ? (V.z >= 17 && t.name) || (V.z >= 18 && t["addr:housenumber"]) || ""
+        : t.name || t.ref || "";
+    if (!s) return;
+    const tw = g.measureText(s).width;
+    if (ar) {
+      const cx = ((b[0] + b[2]) / 2) * S + ox,
+        cy = ((b[1] + b[3]) / 2) * S + oy;
+      if ((b[2] - b[0]) * S < tw * 0.7 || !free(cx - tw / 2, cy - 7, tw, 14))
+        return;
+      word(s, cx, cy, 0, fg);
+      return;
+    }
+    let best = null,
+      bl = 0;
+    for (let i = 0; i < w.n.length - 1; i++) {
+      const a = nodes.get(w.n[i]),
+        e = nodes.get(w.n[i + 1]);
+      if (!a || !e) continue;
+      const sx = a.x * S + ox,
+        sy = a.y * S + oy,
+        ex = e.x * S + ox,
+        ey = e.y * S + oy,
+        mx = (sx + ex) / 2,
+        my = (sy + ey) / 2;
+      if (mx < 0 || mx > CW || my < 0 || my > CH) continue;
+      const l = Math.hypot(ex - sx, ey - sy);
+      if (l > bl) {
+        bl = l;
+        best = [mx, my, Math.atan2(ey - sy, ex - sx)];
+      }
+    }
+    if (!best || bl < tw + 8) return;
+    let ang = best[2];
+    if (ang > Math.PI / 2) ang -= Math.PI;
+    if (ang < -Math.PI / 2) ang += Math.PI;
+    if (free(best[0] - tw / 2, best[1] - 7, tw, 14))
+      word(s, best[0], best[1], ang, fg);
+  });
+  g.restore();
+}
+
+$("ll").onchange = (e) => {
+  L.l = e.target.checked ? 1 : 0;
+  draw();
+};

@@ -15,11 +15,15 @@
   You should have received a copy of the GNU General Public License
   along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
-import html from "../dist/index.html";
+
+import template from "./index.html";
 
 const WEB = "https://www.openstreetmap.org";
 const API = "https://api.openstreetmap.org";
 const TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+
+const VER = typeof APP_VERSION !== "undefined" ? APP_VERSION : "dev";
+const BUILT = typeof BUILD_TIME !== "undefined" ? BUILD_TIME : "";
 
 async function makeEtag(input) {
   const buf = await crypto.subtle.digest(
@@ -37,9 +41,13 @@ export default {
     const start = performance.now();
     const u = new URL(req.url);
 
-    if (u.pathname === "/favicon.ico")
-      return new Response(null, { status: 204 });
-    if (u.pathname !== "/") return new Response("not found", { status: 404 });
+    // wrangler.toml has run_worker_first = ["/"], so normally only "/" lands
+    // here and css/js/icons/sw.js are served straight from public/. this is
+    // the safety net for older wrangler versions or run_worker_first = true.
+    if (u.pathname !== "/") {
+      if (env.ASSETS) return env.ASSETS.fetch(req);
+      return new Response("not found", { status: 404 });
+    }
     if (req.method !== "GET" && req.method !== "HEAD") {
       return new Response("method not allowed", { status: 405 });
     }
@@ -51,14 +59,22 @@ export default {
     const ll =
       cf.latitude && cf.longitude ? [+cf.latitude, +cf.longitude] : null;
 
-    const baseBody = html
-      .replace("__CID__", () => JSON.stringify(env.OSM_CLIENT_ID || ""))
-      .replace("__LL__", () => JSON.stringify(ll))
-      .replace("__WEB__", () => JSON.stringify(web))
-      .replace("__API__", () => JSON.stringify(api))
-      .replace("__TILES__", () => JSON.stringify(tiles));
+    // the page reads this with JSON.parse (see util.js). a json script block
+    // is data, not code, so the csp does not need a nonce for it.
+    // "<" is escaped so nothing in here can close the script tag.
+    const cfg = JSON.stringify({
+      cid: env.OSM_CLIENT_ID || "",
+      ll,
+      web,
+      api,
+      tiles,
+      ver: VER,
+      built: BUILT,
+    }).replace(/</g, "\\u003c");
+    const body = template.replace("__CFG__", () => cfg);
 
-    const etag = await makeEtag(baseBody);
+    const etag = await makeEtag(body);
+    const timing = () => `edge;dur=${(performance.now() - start).toFixed(2)}`;
 
     if (req.headers.get("if-none-match") === etag) {
       return new Response(null, {
@@ -66,20 +82,19 @@ export default {
         headers: {
           etag,
           "cache-control": "no-cache",
-          "server-timing": `edge;dur=${(performance.now() - start).toFixed(2)}`,
+          "server-timing": timing(),
         },
       });
     }
 
-    const nonce = crypto.randomUUID().replaceAll("-", "");
-    const body = baseBody.replaceAll("__NONCE__", nonce);
-
     const csp = [
       "default-src 'none'",
-      `script-src 'nonce-${nonce}'`,
-      `style-src 'nonce-${nonce}'`,
-      "img-src https:",
-      `connect-src ${new URL(api).origin} ${new URL(web).origin} https://nominatim.openstreetmap.org https://taginfo.openstreetmap.org`,
+      "script-src 'self'",
+      "style-src 'self'",
+      "img-src 'self' https: data:",
+      `connect-src 'self' ${new URL(api).origin} ${new URL(web).origin} https://nominatim.openstreetmap.org https://taginfo.openstreetmap.org`,
+      "manifest-src 'self'",
+      "worker-src 'self'",
       "base-uri 'none'",
       "form-action 'none'",
       "frame-ancestors 'none'",
@@ -91,7 +106,7 @@ export default {
         "content-security-policy": csp,
         "cache-control": "no-cache",
         etag,
-        "server-timing": `edge;dur=${(performance.now() - start).toFixed(2)}`,
+        "server-timing": timing(),
         "x-content-type-options": "nosniff",
         "referrer-policy": "strict-origin-when-cross-origin",
         "permissions-policy": "geolocation=(self), camera=(), microphone=()",

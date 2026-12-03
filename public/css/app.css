@@ -1,0 +1,180 @@
+/*
+  interest, the free experimental editor for OpenStreetMap
+  Copyright (C) 2026 ivy lopez
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation, either version 3 of the License, or
+  (at your option) any later version.
+
+  This program is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  GNU General Public License for more details.
+
+  You should have received a copy of the GNU General Public License
+  along with this program.  If not, see <https://www.gnu.org/licenses/>.
+*/
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: manipulation;
+}
+body {
+  display: grid;
+  grid-template-columns: 24em 1fr;
+  grid-template-rows: auto 1fr auto;
+}
+#tb {
+  grid-column: 1/3;
+  grid-row: 1;
+  border-bottom: 1px solid;
+  padding: 0.2em;
+}
+#sb {
+  grid-column: 1;
+  grid-row: 2;
+  overflow: auto;
+  border-right: 1px solid;
+  padding: 0.3em;
+  min-height: 0;
+}
+#mw {
+  grid-column: 2;
+  grid-row: 2;
+  position: relative;
+  overflow: hidden;
+  min-height: 0;
+  min-width: 0;
+}
+#foot {
+  grid-column: 1/3;
+  grid-row: 3;
+  white-space: nowrap;
+  overflow: hidden;
+  border-top: 1px solid;
+  padding: 0 0.3em;
+}
+#m {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  outline: none;
+}
+#rc {
+  position: absolute;
+  right: 0.3em;
+  top: 0.3em;
+  display: flex;
+  flex-direction: column;
+}
+#pane {
+  position: absolute;
+  right: 3.5em;
+  top: 0.3em;
+  width: 22em;
+  max-width: calc(100% - 4em);
+  max-height: 90%;
+  overflow: auto;
+  border: 1px solid;
+  padding: 0.3em;
+  box-sizing: border-box;
+}
+#pk {
+  position: absolute;
+  border: 1px solid;
+  display: flex;
+  flex-direction: column;
+}
+#ab,
+#bb {
+  display: none;
+}
+#ac {
+  position: fixed;
+  z-index: 9;
+  max-height: 16em;
+  overflow: auto;
+  border: 1px solid;
+  box-sizing: border-box;
+  max-width: min(32em, 100vw);
+}
+#ac div {
+  padding: 0.1em 0.3em;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#ac div.on {
+  font-weight: bold;
+  text-decoration: underline;
+}
+#ac small,
+#sl small {
+  opacity: 0.7;
+}
+.tr {
+  display: flex;
+  gap: 0.2em;
+  margin-bottom: 0.1em;
+}
+.tr input {
+  min-width: 0;
+}
+.tr .k {
+  flex: 4;
+}
+.tr .v {
+  flex: 5;
+}
+#tgd {
+  border-top: 1px dashed;
+  margin-top: 0.4em;
+  padding-top: 0.2em;
+}
+details summary {
+  cursor: pointer;
+}
+details > div {
+  padding-left: 0.6em;
+}
+[hidden] {
+  display: none !important;
+}
+
+#toast {
+  position: fixed;
+  left: 50%;
+  bottom: 5em;
+  transform: translateX(-50%);
+  z-index: 20;
+  max-width: min(32em, calc(100vw - 1.5em));
+  padding: 0.4em 0.8em;
+  border: 1px solid;
+  pointer-events: none;
+}
+#toast button {
+  pointer-events: auto;
+}
+#toast.act {
+  pointer-events: auto;
+}
+.hist {
+  opacity: 0.85;
+}
+.hist small {
+  display: block;
+}

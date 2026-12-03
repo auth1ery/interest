@@ -1,0 +1,41 @@
+/*
+ * CC0-1.0 <https://creativecommons.org/publicdomain/zero/1.0/legalcode>
+ * Dark color scheme using 216 web-safe colors, inspired
+ * somewhat by the default color scheme in mutt.
+ * It reduces eyestrain for me, and energy usage for all:
+ * https://en.wikipedia.org/wiki/Light-on-dark_color_scheme
+ */
+* {
+  font-size: 100%;
+  font-family: monospace;
+  background: #000;
+  color: #ccc;
+}
+pre {
+  white-space: pre-wrap;
+}
+input,
+textarea {
+  background: #033;
+}
+
+a:link {
+  color: #69f;
+  text-decoration: none;
+}
+a:visited {
+  color: #96f;
+}
+
+*.add {
+  color: #0ff;
+}
+*.del {
+  color: #f0f;
+}
+*.head {
+  color: #fff;
+}
+*.hunk {
+  color: #c93;
+}
