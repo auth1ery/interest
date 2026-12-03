@@ -18,9 +18,14 @@
 
 // layers.js - panes, imagery and gpx layers...
 
-function gpx(s) {
+function gpx(s, dat) {
   const d = new DOMParser().parseFromString(s, "text/xml"),
-    out = [];
+    out = [],
+    t = CRS.epoch(),
+    cv =
+      dat && CRS.defs[dat] && CRS.defs[dat].tf
+        ? (la, lo) => CRS.toWgs(dat, la, lo, 0, t)
+        : null;
   if (d.getElementsByTagName("parsererror").length) return null;
   [
     ["trkseg", "trkpt"],
@@ -35,8 +40,11 @@ function gpx(s) {
         x1 = -9,
         y1 = -9;
       for (let k = 0; k < p.length; k++) {
-        const x = X(+p[k].getAttribute("lon")),
-          y = Y(+p[k].getAttribute("lat"));
+        let la = +p[k].getAttribute("lat"),
+          lo = +p[k].getAttribute("lon");
+        if (cv) [la, lo] = cv(la, lo);
+        const x = X(lo),
+          y = Y(la);
         r[2 * k] = x;
         r[2 * k + 1] = y;
         if (x < x0) x0 = x;
@@ -70,7 +78,9 @@ function addLines(r) {
 }
 
 $("gf").onchange = async (e) => {
-  for (const f of e.target.files) addLines(gpx(await f.text()));
+  // girlfriend???? thats something ill never get
+  const dat = $("gd").checked ? CRSUI.sel().d : "";
+  for (const f of e.target.files) addLines(gpx(await f.text(), dat));
   e.target.value = "";
 };
 

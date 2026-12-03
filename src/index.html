@@ -107,8 +107,20 @@
           <button data-a="reload">reload</button>
           <hr />
           gpx <input type="file" id="gf" accept=".gpx,.xml" multiple /><br />
+          <label
+            ><input type="checkbox" id="gd" />gpx is in selected datum</label
+          ><br />
           <button id="gc">clear gpx</button><button id="mt">my traces</button>
           <div id="tl"></div>
+          <hr />
+          <b>coordinates (advanced)</b><br />
+          <select id="cd"></select
+          ><br />
+          <select id="cp"></select
+          ><br />
+          <input type="text" id="ci" size="24" placeholder="coordinates" />
+          <button id="cg">go</button>
+          <div id="cx"></div>
         </div>
         <div id="pst" hidden>
           <b>menu</b><br />
@@ -117,7 +129,9 @@
           ><button data-a="note">new note</button><br />
           <button data-a="pane:dt">map data</button
           ><button data-a="pane:hl">help</button><br />
-          <button data-a="install" id="pwa-install" hidden>install as app</button>
+          <button data-a="install" id="pwa-install" hidden>
+            install as app
+          </button>
           <span id="ver"></span>
         </div>
         <div id="phl" hidden>
@@ -203,8 +217,13 @@ made with love by <a href="https://cloudlull.fyi">cloudlull collective</a>.
     <div id="ac" hidden></div>
     <div id="toast" role="status" aria-live="polite" hidden></div>
 
-    <noscript>interest needs javascript. why do you even have javascript off?????</noscript>
+    <noscript
+      >interest needs javascript. why do you even have javascript
+      off?????</noscript
+    >
     <script src="/js/util.js"></script>
+    <script src="/crs/core.js"></script>
+    <script src="/crs/index.js"></script>
     <script src="/js/data.js"></script>
     <script src="/js/state.js"></script>
     <script src="/js/mobile.js"></script>
@@ -230,6 +249,7 @@ made with love by <a href="https://cloudlull.fyi">cloudlull collective</a>.
     <script src="/js/search.js"></script>
     <script src="/js/layers.js"></script>
     <script src="/js/pwa.js"></script>
+    <script src="/js/crs.js"></script>
     <script src="/js/main.js"></script>
   </body>
 </html>

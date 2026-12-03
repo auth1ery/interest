@@ -301,6 +301,8 @@ showUser();
 
 bgInit();
 
+CRSUI.init();
+
 setTool("sel");
 
 loadDraft();

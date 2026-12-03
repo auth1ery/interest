@@ -37,6 +37,10 @@ self.addEventListener("install", (e) => {
         "/manifest.webmanifest",
         "/icons/icon-192.png",
         "/icons/icon-512.png",
+        "/crs/nad83csrs/nad83csrs.js",
+        "/crs/gda2020/gda2020.js",
+        "/crs/cgcs2000/cgcs2000.js",
+        "/crs/posgar2007/posgar2007.js",
       ]);
       for (const m of html.matchAll(/(?:src|href)="(\/[^"?#]+)"/g))
         urls.add(m[1]);

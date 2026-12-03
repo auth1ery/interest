@@ -85,7 +85,7 @@ c.addEventListener("pointermove", (e) => {
   if (e.pointerType == "mouse") {
     mouse = { x: e.offsetX, y: e.offsetY };
     const [u, v] = s2u(mouse.x, mouse.y);
-    $("co").textContent = LAT(v).toFixed(5) + ", " + LON(u).toFixed(5);
+    $("co").textContent = CRSUI.text(LAT(v), LON(u));
     if (!ptr.size) hover(e);
   }
   const p = ptr.get(e.pointerId);
