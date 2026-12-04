@@ -41,6 +41,11 @@ self.addEventListener("install", (e) => {
         "/crs/gda2020/gda2020.js",
         "/crs/cgcs2000/cgcs2000.js",
         "/crs/posgar2007/posgar2007.js",
+        "/crs/wgs84/wgs84.js",
+        "/crs/etrs89/etrs89.js",
+        "/crs/ch1903plus/ch1903plus.js",
+        "/crs/mgi/mgi.js",
+        "/crs/arc1960/arc1960.js",
       ]);
       for (const m of html.matchAll(/(?:src|href)="(\/[^"?#]+)"/g))
         urls.add(m[1]);

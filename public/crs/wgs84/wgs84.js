@@ -21,8 +21,8 @@ CRS.add({
   name: "wgs 84 (osm)",
   ell: "wgs84",
   epsg: 4326,
-  src: "the datum osm stores, nothing is converted",
-  note: "utm zones here are plain wgs 84 utm, handy for matching gps devices",
+  src: "epsg 4326, the datum osm stores, nothing is converted right now!",
+  note: "utm and web mercator here are plain wgs 84. geocentric xyz is epsg 4978",
   tf: null,
   proj: [
     {
@@ -47,5 +47,12 @@ CRS.add({
       fe: 500000,
       fn: 10000000,
     },
+    {
+      id: "merc",
+      kind: "merc",
+      tag: "webmerc",
+      name: "web mercator (epsg 3857)",
+    },
+    { id: "xyz", kind: "xyz", tag: "xyz", name: "geocentric xyz (epsg 4978)" },
   ],
 });

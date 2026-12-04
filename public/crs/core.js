@@ -23,7 +23,11 @@ const CRS = (() => {
   const ELL = {
     wgs84: { a: 6378137, f: 1 / 298.257223563 },
     grs80: { a: 6378137, f: 1 / 298.257222101 },
+    bessel: { a: 6377397.155, f: 1 / 299.1528128 },
+    clarke1880: { a: 6378249.145, f: 1 / 293.465 },
   };
+
+  const wr = (d) => ((((d + 180) % 360) + 360) % 360) - 180;
 
   const epoch = (d) => {
     d = d || new Date();
@@ -62,7 +66,7 @@ const CRS = (() => {
   };
 
   const hp = (p, t) => {
-    const d = t - p.t0;
+    const d = t - (p.t0 || 0);
     const g = p.conv == "cf" ? -1 : 1;
     const v = (k) => (p[k] || 0) + (p["d" + k] || 0) * d;
     return {
@@ -226,5 +230,127 @@ const CRS = (() => {
     };
   };
 
-  return { R, ELL, epoch, ecef, geod, helm, tm };
+  const lcc = (e, lat1, lat2, lat0, lon0, fe, fn) => {
+    const es = Math.sqrt(e.f * (2 - e.f));
+    const m = (p) => {
+      const s = Math.sin(p * R);
+      return Math.cos(p * R) / Math.sqrt(1 - es * es * s * s);
+    };
+    const t = (p) => {
+      const s = es * Math.sin(p * R);
+      return (
+        Math.tan(Math.PI / 4 - (p * R) / 2) /
+        Math.pow((1 - s) / (1 + s), es / 2)
+      );
+    };
+    const m1 = m(lat1);
+    const t1 = t(lat1);
+    const n =
+      lat1 == lat2
+        ? Math.sin(lat1 * R)
+        : (Math.log(m1) - Math.log(m(lat2))) /
+          (Math.log(t1) - Math.log(t(lat2)));
+    const F = m1 / (n * Math.pow(t1, n));
+    const r0 = e.a * F * Math.pow(t(lat0), n);
+    const sg = Math.sign(n);
+    return {
+      fwd: (lat, lon) => {
+        const r = e.a * F * Math.pow(t(lat), n);
+        const th = n * wr(lon - lon0) * R;
+        return [fe + r * Math.sin(th), fn + r0 - r * Math.cos(th)];
+      },
+      inv: (x, y) => {
+        const dx = x - fe;
+        const dy = r0 - (y - fn);
+        const tt = Math.pow((sg * Math.hypot(dx, dy)) / (e.a * F), 1 / n);
+        const th = Math.atan2(sg * dx, sg * dy);
+        let p = Math.PI / 2 - 2 * Math.atan(tt);
+        for (let i = 0; i < 12; i++) {
+          const s = es * Math.sin(p);
+          const np =
+            Math.PI / 2 -
+            2 * Math.atan(tt * Math.pow((1 - s) / (1 + s), es / 2));
+          const done = Math.abs(np - p) < 1e-14;
+          p = np;
+          if (done) break;
+        }
+        return [p / R, wr(lon0 + th / n / R)];
+      },
+    };
+  };
+
+  const somerc = (e, lat0, lon0, k0, fe, fn) => {
+    const es = Math.sqrt(e.f * (2 - e.f));
+    const e2 = es * es;
+    const hf = 0.5 * es;
+    const p0 = lat0 * R;
+    const cp = Math.pow(Math.cos(p0), 2);
+    const c = Math.sqrt(1 + (e2 * cp * cp) / (1 - e2));
+    const sp = Math.sin(p0);
+    const sinp0 = sp / c;
+    const cosp0 = Math.cos(Math.asin(sinp0));
+    const q = Math.PI / 4;
+    const se = sp * es;
+    const K =
+      Math.log(Math.tan(q + 0.5 * Math.asin(sinp0))) -
+      c *
+        (Math.log(Math.tan(q + 0.5 * p0)) - hf * Math.log((1 + se) / (1 - se)));
+    const kR = (e.a * k0 * Math.sqrt(1 - e2)) / (1 - se * se);
+    return {
+      fwd: (lat, lon) => {
+        const p = lat * R;
+        const s = es * Math.sin(p);
+        const pp =
+          2 *
+          (Math.atan(
+            Math.exp(
+              c *
+                (Math.log(Math.tan(q + 0.5 * p)) -
+                  hf * Math.log((1 + s) / (1 - s))) +
+                K,
+            ),
+          ) -
+            q);
+        const lp = c * wr(lon - lon0) * R;
+        const cq = Math.cos(pp);
+        const ppp = Math.asin(cosp0 * Math.sin(pp) - sinp0 * cq * Math.cos(lp));
+        const lpp = Math.asin((cq * Math.sin(lp)) / Math.cos(ppp));
+        return [fe + kR * lpp, fn + kR * Math.log(Math.tan(q + 0.5 * ppp))];
+      },
+      inv: (x, y) => {
+        const ppp = 2 * (Math.atan(Math.exp((y - fn) / kR)) - q);
+        const lpp = (x - fe) / kR;
+        const cq = Math.cos(ppp);
+        let p = Math.asin(cosp0 * Math.sin(ppp) + sinp0 * cq * Math.cos(lpp));
+        const lam = Math.asin((cq * Math.sin(lpp)) / Math.cos(p));
+        const con = (K - Math.log(Math.tan(q + 0.5 * p))) / c;
+        for (let i = 0; i < 12; i++) {
+          const s = es * Math.sin(p);
+          const d =
+            ((Math.log(Math.tan(q + 0.5 * p)) -
+              hf * Math.log((1 + s) / (1 - s)) +
+              con) *
+              (1 - s * s) *
+              Math.cos(p)) /
+            (1 - e2);
+          p -= d;
+          if (Math.abs(d) < 1e-14) break;
+        }
+        return [p / R, wr(lon0 + lam / c / R)];
+      },
+    };
+  };
+
+  const merc = () => {
+    const a = ELL.wgs84.a;
+    return {
+      fwd: (lat, lon) => {
+        const p = Math.max(-89.999, Math.min(89.999, lat)) * R;
+        return [a * wr(lon) * R, a * Math.log(Math.tan(Math.PI / 4 + p / 2))];
+      },
+      inv: (x, y) => [Math.atan(Math.sinh(y / a)) / R, x / a / R],
+    };
+  };
+
+  return { R, ELL, epoch, ecef, geod, helm, tm, lcc, somerc, merc };
 })();

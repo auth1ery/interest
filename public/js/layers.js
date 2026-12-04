@@ -23,9 +23,7 @@ function gpx(s, dat) {
     out = [],
     t = CRS.epoch(),
     cv =
-      dat && CRS.defs[dat] && CRS.defs[dat].tf
-        ? (la, lo) => CRS.toWgs(dat, la, lo, 0, t)
-        : null;
+      dat && CRS.moves(dat) ? (la, lo) => CRS.toWgs(dat, la, lo, 0, t) : null;
   if (d.getElementsByTagName("parsererror").length) return null;
   [
     ["trkseg", "trkpt"],

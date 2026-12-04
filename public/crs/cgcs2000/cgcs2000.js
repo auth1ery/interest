@@ -23,7 +23,7 @@ CRS.add({
   epsg: 4490,
   area: [16.7, 73.62, 53.56, 134.77],
   src: "epsg 4490, itrf97 at epoch 2000.0, treated as equal to wgs 84",
-  note: "no datum shift applied, difference from wgs 84 is far below mapping accuracy. only the projected zones matter here",
+  note: "no datum shift applied, difference from wgs 84 is far below mapping accuracy. only the projected zones matter here!",
   tf: null,
   proj: [
     {

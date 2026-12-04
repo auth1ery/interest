@@ -41,11 +41,14 @@ const CRSUI = (() => {
     const lines = [];
     if (!d) lines.push("osm stores wgs 84, nothing to convert");
     else {
-      lines.push(d.note, d.src);
+      lines.push(d.note);
+      if (d.aka) lines.push("also: " + d.aka);
+      if (d.acc) lines.push("accuracy: " + d.acc);
+      lines.push(d.src);
       if (st.at) {
         if (!CRS.inside(st.d, st.at[0], st.at[1]))
           lines.push("view is outside this datum's area of use");
-        else if (d.tf) {
+        else if (CRS.moves(st.d)) {
           const s = CRS.shift(st.d, st.at[0], st.at[1]);
           lines.push(
             "same spot reads " +
