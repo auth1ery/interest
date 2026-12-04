@@ -508,7 +508,7 @@ function zoomSel() {
 }
 
 const modKey = (e) => {
-  if ((e.key == "Shift" || e.key == "Alt") && mouse && !ptr.size)
+  if (READY && (e.key == "Shift" || e.key == "Alt") && mouse && !ptr.size)
     hover({
       offsetX: mouse.x,
       offsetY: mouse.y,

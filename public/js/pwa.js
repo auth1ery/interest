@@ -75,6 +75,7 @@ addEventListener("offline", () => {
 addEventListener("online", () => {
   netState();
   toast("back online");
+  if (!READY) return;
   if (typeof failCount !== "undefined") failCount = 0;
   hold = 0;
   refresh();

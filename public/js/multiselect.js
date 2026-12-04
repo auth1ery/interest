@@ -418,6 +418,7 @@ $("mw").addEventListener(
   "pointerdown",
   (e) => {
     if (
+      !READY ||
       e.target !== c ||
       tool != "sel" ||
       e.button != 0 ||

@@ -91,7 +91,8 @@ let ppick = 0,
   tmode = localStorage.getItem("tm") || "rows";
 
 let RV = 0,
-  batching = 0;
+  batching = 0,
+  READY = 0;
 
 const imgUsed = new Set();
 

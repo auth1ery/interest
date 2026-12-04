@@ -24,6 +24,7 @@ let drag = null,
   pinch = null;
 
 c.addEventListener("pointerdown", (e) => {
+  if (!READY) return;
   $("pk").hidden = true;
   if (MOB() && pcur) pane("");
   TOUCH = e.pointerType != "mouse";
@@ -75,6 +76,7 @@ c.addEventListener("pointerdown", (e) => {
 });
 
 c.addEventListener("pointermove", (e) => {
+  if (!READY) return;
   // self heal: a mouse move with no button down while we think one is down
   // means we missed the pointerup (lost capture, odd platform, devtools...).
   if (e.pointerType == "mouse" && e.buttons == 0 && ptr.size) {
@@ -168,6 +170,7 @@ c.addEventListener("pointermove", (e) => {
 });
 
 c.addEventListener("pointerleave", (e) => {
+  if (!READY) return;
   if (e.pointerType == "mouse") {
     mouse = null;
     hov = null;
@@ -202,6 +205,7 @@ function endDrag(e, cancelled) {
 }
 
 function pup(e) {
+  if (!READY) return;
   // aww, so cute! a pup!
   const had = ptr.delete(e.pointerId);
   pinch = null;
@@ -235,6 +239,7 @@ c.addEventListener(
   "wheel",
   (e) => {
     e.preventDefault();
+    if (!READY) return;
     const d = e.deltaMode == 1 ? e.deltaY * 16 : e.deltaY;
     zoomAt(e.offsetX, e.offsetY, V.z - d * 0.005);
   },
@@ -243,7 +248,7 @@ c.addEventListener(
 
 c.addEventListener("contextmenu", (e) => {
   e.preventDefault();
-  if (MOB()) return;
+  if (!READY || MOB()) return;
   const h = hit(e.offsetX, e.offsetY, 1);
   if (h) {
     if (h.k == "n") select("n", h.o.id);

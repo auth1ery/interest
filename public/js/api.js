@@ -298,6 +298,7 @@ function hashObj() {
 }
 
 addEventListener("hashchange", () => {
+  if (!READY) return;
   const m = location.hash.match(HR);
   if (m) jump(+m[2], +m[3], +m[1]);
   hashObj();

@@ -221,6 +221,7 @@ PAL.inp.onkeydown = (e) => {
 addEventListener(
   "keydown",
   (e) => {
+    if (!READY) return;
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() == "k") {
       e.preventDefault();
       e.stopPropagation();

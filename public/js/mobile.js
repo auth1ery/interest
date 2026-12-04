@@ -80,6 +80,7 @@ function uiPop() {
 }
 
 addEventListener("popstate", () => {
+  if (!READY) return;
   if (uiSkip) {
     uiSkip--;
     return;
@@ -317,6 +318,7 @@ function lpick(x, y) {
 
 // crossing the breakpoint (rotating a tablet, resizing a window): relayout
 MQ.onchange = () => {
+  if (!READY) return;
   size();
   rsel();
 };

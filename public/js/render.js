@@ -31,7 +31,9 @@ function theme() {
   draw();
 }
 
-mq.onchange = theme;
+mq.onchange = () => {
+  if (READY) theme();
+};
 
 const tc = new Map();
 

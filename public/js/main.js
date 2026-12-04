@@ -352,4 +352,6 @@ hashObj();
 
 if (tok) whoami();
 
+READY = 1;
+
 pwaInit();

@@ -101,7 +101,7 @@ function shapeDraw(S, ox, oy) {
 }
 
 $("mw").addEventListener("pointermove", () => {
-  if (SHP.length) draw();
+  if (READY && SHP.length) draw();
 });
 
 function setTool(t) {
