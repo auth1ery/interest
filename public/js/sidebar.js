@@ -53,6 +53,7 @@ function rsel() {
   if (!sel) {
     if (!MOB()) rsearch(d);
     d.append(el("pre", { textContent: hint[tool] }));
+    rpanels(d, null);
     rlist(d);
     rvalid(d);
     return;
@@ -100,6 +101,7 @@ function rsel() {
   showGuide("");
   if (sel.t == "r") rmembers(d, o);
   else rrels(d, o);
+  rpanels(d, o);
   d.append(el("br"));
   ops().forEach(([l, f]) =>
     d.append(el("button", { textContent: l, onclick: f })),
@@ -107,18 +109,7 @@ function rsel() {
 }
 
 function rsave(d, back) {
-  const rows = [];
-  nodes.forEach((n) => {
-    if (n.st) rows.push([n.st, "node", n.id]);
-  });
-  ways.forEach((w) => {
-    if (w.st) rows.push([w.st, "way", w.id]);
-  });
-  rels.forEach((r) => {
-    if (r.st) rows.push([r.st, "relation", r.id]);
-  });
-  const cls = ["", "hunk", "add", "del"],
-    sym = ["", "~", "+", "-"];
+  vnow();
   const cm = el("input", {
     size: 30,
     placeholder: "changeset comment",
@@ -151,15 +142,18 @@ function rsave(d, back) {
       textContent: "changes: +" + P.c + " ~" + P.m + " -" + P.d,
     }),
   );
-  rows.slice(0, 60).forEach((r) =>
+  if (VAL.list.length)
     d.append(
-      el("div", {
-        className: cls[r[0]],
-        textContent: sym[r[0]] + " " + r[1] + " " + r[2],
-      }),
-    ),
-  );
-  if (rows.length > 60) d.append("... " + (rows.length - 60) + " more");
+      el(
+        "div",
+        null,
+        el("button", {
+          textContent: VAL.list.length + " issue(s), review before upload",
+          onclick: () => openPane("vl"),
+        }),
+      ),
+    );
+  rdiff(d);
   d.append(
     el("br"),
     el("button", { id: "upb", textContent: "upload", onclick: upload }),

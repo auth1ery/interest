@@ -126,6 +126,7 @@
           <b>menu</b><br />
           <span class="us"></span> <button data-a="login">login</button><br />
           <button data-a="theme">theme</button
+          ><button data-a="palette">commands</button
           ><button data-a="note">new note</button><br />
           <button data-a="pane:dt">map data</button
           ><button data-a="pane:hl">help</button><br />
@@ -180,6 +181,10 @@ c merge nodes, e extract, r rotate
 b imagery, f data, h help
 selecting shows who last edited it,
 when, the version and the changeset
+ctrl+k command palette
+k measure (click points, enter finishes)
+dataScript: palette, "dataScript editor"
+(yes, we invented a new programming language just for this editor.)
 
 mobile
 tap selects, drag a selected node
@@ -200,6 +205,8 @@ made with love by <a href="https://cloudlull.fyi">cloudlull collective</a>.
 2026 ivy lopez -- to soothe the internet.</pre>
         </div>
         <div id="psr" hidden></div>
+        <div id="pvl" hidden></div>
+        <div id="psc" hidden></div>
       </div>
       <div id="pk" hidden></div>
     </div>
@@ -214,6 +221,7 @@ made with love by <a href="https://cloudlull.fyi">cloudlull collective</a>.
     <div id="foot">
       <span id="zl"></span> | <span id="co"></span> | <span id="at"></span> |
       <span id="zs"></span> <span id="net" hidden>offline</span>
+      <span id="vf" data-a="pane:vl" hidden></span>
       <span id="st"></span>
     </div>
     <div id="ac" hidden></div>
@@ -252,6 +260,14 @@ made with love by <a href="https://cloudlull.fyi">cloudlull collective</a>.
     <script src="/js/layers.js"></script>
     <script src="/js/pwa.js"></script>
     <script src="/js/crs.js"></script>
+    <script src="/js/panels.js"></script>
+    <script src="/js/diff.js"></script>
+    <script src="/js/measure.js"></script>
+    <script src="/js/palette.js"></script>
+    <script src="/js/datascript/dscript.js"></script>
+    <script src="/js/datascript/dsdocs.js"></script>
+    <script src="/js/datascript/dsapi.js"></script>
+    <script src="/js/datascript/dsui.js"></script>
     <script src="/js/main.js"></script>
   </body>
 </html>

@@ -266,16 +266,86 @@ function validate(all) {
   return out.slice(0, 300);
 }
 
-function runValidate(all) {
+const VB = { sig: "", t: 0 };
+
+const ikind = (it) =>
+  /^(self-int|crossing|duplicate)/.test(it.m)
+    ? 0
+    : /^(disconnected|almost)/.test(it.m)
+      ? 1
+      : 2;
+
+function vrun(all) {
   VAL.list = validate(all);
   VAL.all = all;
   VAL.ran = 1;
-  rsel();
+  vbadge();
 }
 
-function goIssue(it) {
-  jump(LAT(it.y), LON(it.x), Math.max(V.z, 19));
-  select(it.t, it.id);
+function vrefresh() {
+  VB.t = 0;
+  try {
+    if (!VAL.all) VAL.list = pending() ? validate(0) : [];
+  } catch (e) {}
+  vbadge();
+}
+
+function vnow() {
+  clearTimeout(VB.t);
+  vrefresh();
+}
+
+function vtick() {
+  const s = pending() ? BV + ":" + hist.length + ":" + P.c + P.m + P.d : "";
+  if (s === VB.sig) return;
+  VB.sig = s;
+  clearTimeout(VB.t);
+  VB.t = setTimeout(vrefresh, 500);
+}
+
+function vbadge() {
+  const n = VAL.list.length,
+    e = $("vf");
+  e.hidden = !n;
+  e.textContent = n + (n == 1 ? " issue" : " issues");
+  if (pcur == "vl") rvl();
+}
+
+function rvl() {
+  const d = $("pvl");
+  d.textContent = "";
+  d.append(
+    el("b", { textContent: "issues " }),
+    el("button", { textContent: "check edits", onclick: () => vrun(0) }),
+    el("button", { textContent: "check all loaded", onclick: () => vrun(1) }),
+    el("br"),
+    VAL.list.length +
+      " issue(s) " +
+      (VAL.all ? "in all loaded data" : "in your edits"),
+  );
+  const by = [[], [], []];
+  VAL.list.forEach((it) => by[ikind(it)].push(it));
+  ["likely problems", "worth a look", "minor"].forEach((h, i) => {
+    if (!by[i].length) return;
+    d.append(
+      el("div", {
+        className: "head",
+        textContent: h + " (" + by[i].length + ")",
+      }),
+    );
+    by[i].slice(0, 100).forEach((it) =>
+      d.append(
+        el(
+          "div",
+          null,
+          el("button", {
+            textContent: it.m.slice(0, 70),
+            onclick: () => goIssue(it),
+          }),
+        ),
+      ),
+    );
+  });
 }
 
 function rvalid(d) {
@@ -283,33 +353,17 @@ function rvalid(d) {
     el("br"),
     el("b", { textContent: "validator " }),
     el("button", {
-      textContent: "check edits",
-      onclick: () => runValidate(0),
-    }),
-    el("button", {
-      textContent: "check all loaded",
-      onclick: () => runValidate(1),
+      textContent: VAL.list.length ? VAL.list.length + " issue(s)" : "open",
+      onclick: () => openPane("vl"),
     }),
   );
-  if (!VAL.ran) return;
-  d.append(
-    el("div", {
-      textContent:
-        VAL.list.length +
-        " issue(s) " +
-        (VAL.all ? "in all loaded data" : "in your edits"),
-    }),
-  );
-  VAL.list.slice(0, 100).forEach((it) =>
-    d.append(
-      el(
-        "div",
-        null,
-        el("button", {
-          textContent: it.m.slice(0, 70),
-          onclick: () => goIssue(it),
-        }),
-      ),
-    ),
-  );
+}
+
+addEventListener("pointerup", () => {
+  VB.sig = "";
+});
+
+function goIssue(it) {
+  jump(LAT(it.y), LON(it.x), Math.max(V.z, 19));
+  select(it.t, it.id);
 }

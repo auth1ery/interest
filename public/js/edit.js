@@ -201,6 +201,7 @@ async function resolveConflict(text) {
   }
   const s = j.elements && j.elements[0];
   if (!s) return false;
+  DIFF.base.delete(k + id);
   if (
     confirm(
       type +
@@ -228,6 +229,7 @@ function rec(k, id) {
     key = k + id;
   if (s.has(key)) return;
   s.add(key);
+  baseOf(k, id);
   const o = store(k).get(id);
   e.push([k, id, o ? cp(o) : null]);
 }
@@ -490,6 +492,7 @@ const modKey = (e) => {
 addEventListener("keyup", modKey);
 
 function click(x, y, alt, shift) {
+  if (measClick(x, y, alt)) return;
   if (shapeClick(x, y, alt)) return;
   if (tool == "sel") {
     const h = hit(x, y, 1),

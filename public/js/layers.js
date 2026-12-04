@@ -140,14 +140,22 @@ function pane(n) {
   if (n === pcur) n = "";
   pcur = n;
   $("pane").hidden = !n;
+  $("pane").classList.toggle("wide", n == "sc");
   if (n) uiPush();
   else if (!sheetOn) uiPop();
-  for (const s of ["bg", "dt", "st", "hl", "sr"]) $("p" + s).hidden = s != n;
+  for (const s of ["bg", "dt", "st", "hl", "sr", "vl", "sc"])
+    $("p" + s).hidden = s != n;
   if (n == "sr") {
     const i = $("psr").querySelector("input");
     if (i) i.focus();
   }
+  if (n == "vl") rvl();
+  if (n == "sc") rscript();
 }
+
+const openPane = (n) => {
+  if (pcur != n) pane(n);
+};
 
 function setSrc(k) {
   src = k;

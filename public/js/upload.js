@@ -194,6 +194,10 @@ function reset() {
   for (const k of [...done]) if (k[0] == "d") done.delete(k);
   changed();
   refresh();
+  DIFF.base.clear();
+  VAL.list = [];
+  VAL.all = 0;
+  vbadge();
 }
 
 const slim = (o) => {

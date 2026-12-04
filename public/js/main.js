@@ -90,6 +90,8 @@ const acts = {
     pane("");
     setTool("note");
   },
+  palette: () => palOpen(),
+  measure: measToggle,
 };
 
 document.addEventListener("click", (e) => {
@@ -201,7 +203,15 @@ addEventListener("keydown", (e) => {
     return;
   }
   if (k == "Escape") {
+    // Run. Escape. There is no happiness.
+    // girl what are you doing ivy
+    // uhhhhhhhhhhhhhh
     $("pk").hidden = true;
+    if (MEAS.on) {
+      if (MEAS.pts.length) measClear();
+      else measOff();
+      return;
+    }
     if (moveObj) {
       moveObj = null;
       c.style.cursor = tool == "sel" ? "" : "crosshair";
@@ -223,7 +233,8 @@ addEventListener("keydown", (e) => {
     } else if (pcur) pane("");
     else if (tool != "sel") setTool("sel");
     else select(null);
-  } else if (k == "Enter" && draft.length) finish(tool == "area");
+  } else if (k == "Enter" && MEAS.on) measDone();
+  else if (k == "Enter" && draft.length) finish(tool == "area");
   else if (k == " " && (tool == "way" || tool == "area") && mouse) {
     e.preventDefault();
     click(mouse.x, mouse.y, e.altKey, e.shiftKey);
@@ -276,6 +287,7 @@ addEventListener("keydown", (e) => {
   } else if (k == "b") pane("bg");
   else if (k == "f") pane("dt");
   else if (k == "h") pane("hl");
+  else if (k == "k") measToggle();
   else if (k == "+" || k == "=") zoomAt(CW / 2, CH / 2, V.z + 1);
   else if (k == "-") zoomAt(CW / 2, CH / 2, V.z - 1);
 });

@@ -178,3 +178,60 @@ details > div {
 .hist small {
   display: block;
 }
+
+#pane.wide {
+  width: 46em;
+  max-width: calc(100% - 4em);
+}
+#vf {
+  cursor: pointer;
+  text-decoration: underline;
+}
+.dl {
+  padding-left: 1.5em;
+}
+.dsa {
+  width: 100%;
+  box-sizing: border-box;
+  tab-size: 2;
+  white-space: pre;
+  overflow: auto;
+}
+.dsx {
+  margin: 0.2em 0;
+  padding: 0.2em;
+  border: 1px dashed;
+  overflow: auto;
+}
+#pal {
+  position: fixed;
+  left: 50%;
+  top: 10%;
+  transform: translateX(-50%);
+  width: min(36em, calc(100vw - 1em));
+  z-index: 30;
+  border: 1px solid;
+  box-sizing: border-box;
+}
+#pal input {
+  width: 100%;
+  box-sizing: border-box;
+}
+#pall {
+  max-height: 60vh;
+  overflow: auto;
+}
+#pall div {
+  padding: 0.1em 0.3em;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#pall div.on {
+  font-weight: bold;
+  text-decoration: underline;
+}
+#pall small {
+  opacity: 0.7;
+}

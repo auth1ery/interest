@@ -44,7 +44,7 @@ c.addEventListener("pointerdown", (e) => {
       pt: e.pointerType,
       lp: 0,
     };
-    if (tool == "sel" && tok && !moveObj) {
+    if (tool == "sel" && tok && !moveObj && !MEAS.on) {
       const h = hit(e.offsetX, e.offsetY, 0);
       if (h && h.k == "n") {
         const n = h.o,

@@ -210,6 +210,13 @@
   #toast {
     bottom: calc(6.5em + env(safe-area-inset-bottom));
   }
+  #pane.wide {
+    width: auto;
+    max-width: none;
+  }
+  #pall div {
+    padding: 0.7em 0.5em;
+  }
 }
 
 /* give the top line a little air */

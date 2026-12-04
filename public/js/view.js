@@ -62,12 +62,15 @@ function paint() {
   }
   if (L.l) labels(S, ox, oy);
   if (L.n) nts(S, ox, oy);
+  diffDraw(S, ox, oy);
   over(S, ox, oy);
+  measDraw(S, ox, oy);
   msDraw(S, ox, oy);
   shapeDraw(S, ox, oy);
   autoDraw(S, ox, oy);
   scalebar();
   autoSync();
+  vtick();
 }
 
 function zoomAt(x, y, z) {
