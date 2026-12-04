@@ -158,25 +158,30 @@ async function diffPrefetch(rows) {
   const todo = rows.filter((r) => !r.known && r.o.id > 0).slice(0, 30);
   if (!todo.length) return;
   DIFF.busy = 1;
-  for (const r of todo) {
-    try {
-      await fetchBase(r.k, r.o);
-    } catch (e) {
-      DIFF.base.set(r.k + r.o.id, false);
+  try {
+    for (const r of todo) {
+      try {
+        await fetchBase(r.k, r.o);
+      } catch (e) {
+        DIFF.base.set(r.k + r.o.id, false);
+      }
     }
+  } finally {
+    DIFF.busy = 0;
   }
-  DIFF.busy = 0;
-  if (view == "save") rsel();
+  const box = $("dfl");
+  if (view == "save" && box) rdiffFill(box);
 }
 
-function rdiff(d) {
+function rdiffFill(box) {
+  box.textContent = "";
   const { rows, hid } = diffList(),
     cls = ["", "hunk", "add", "del"],
     sym = ["", "~", "+", "-"];
   diffPrefetch(rows);
   rows.slice(0, 80).forEach((r) => {
     const o = r.o;
-    d.append(
+    box.append(
       el(
         "div",
         { className: cls[r.st] },
@@ -194,10 +199,18 @@ function rdiff(d) {
     );
     tagLines(r.tags)
       .slice(0, 12)
-      .forEach((t) => d.append(el("div", { className: "dl", textContent: t })));
+      .forEach((t) =>
+        box.append(el("div", { className: "dl", textContent: t })),
+      );
   });
-  if (rows.length > 80) d.append("... " + (rows.length - 80) + " more");
-  if (hid) d.append(el("div", { textContent: hid + " untagged vertices" }));
+  if (rows.length > 80) box.append("... " + (rows.length - 80) + " more");
+  if (hid) box.append(el("div", { textContent: hid + " untagged vertices" }));
+}
+
+function rdiff(d) {
+  const box = el("div", { id: "dfl" });
+  d.append(box);
+  rdiffFill(box);
 }
 
 const DC = { 1: ["#fc0", "#ff0"], 2: ["#0c0", "#0f0"], 3: ["#f33", "#f66"] };

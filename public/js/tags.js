@@ -50,7 +50,8 @@ function applyTags() {
   rememberTags(o.t, t);
   o.t = t;
   touch(o);
-  changed();
+  changed(true);
+  updHead();
 }
 
 const recentTags = () => {
@@ -78,6 +79,7 @@ function syncRows() {
     ta = $("tg");
   if (!o) return;
   if (box) {
+    if (typeof acHide === "function") acHide();
     box.textContent = "";
     Object.keys(o.t)
       .sort()
@@ -238,7 +240,15 @@ const CATS = [],
       const i = x.indexOf("=");
       t[x.slice(0, i)] = x.slice(i + 1);
     });
-    PRESETS.push({ c, l, tg: tg.split(",").join(" "), t, g, q: q || "" });
+    PRESETS.push({
+      c,
+      l,
+      tg: tg.split(",").join(" "),
+      t,
+      ks: Object.keys(t),
+      g,
+      q: q || "",
+    });
     if (c != "Add-ons" && !tg.includes(",")) TV[tg] = l;
   }
   for (const ln of KD.split("\n")) {
@@ -285,7 +295,7 @@ function presetOf(o) {
   let best = null,
     bn = 0;
   for (const p of PRESETS) {
-    if (p.c == "Add-ons") continue;
+    if (p.c == "Add-ons" || !(p.ks[0] in o.t)) continue;
     let n = 0,
       ok = 1;
     for (const k in p.t) {

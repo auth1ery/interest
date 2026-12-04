@@ -19,6 +19,7 @@
 // api.js - osm api: calls, merge, loading, refresh, hash
 
 function changed(keep) {
+  if (batching) return;
   P.c = P.m = P.d = 0;
   for (const m of [nodes, ways, rels])
     m.forEach((o) => {
@@ -173,16 +174,31 @@ function enq(j) {
   pump();
 }
 
+let retryT = 0,
+  failCount = 0;
+
 function pump() {
+  if (typeof navigator !== "undefined" && !navigator.onLine) return;
   while (act < 3 && jq.length && Date.now() >= hold) {
     const j = jq.shift();
     act++;
     j.run()
+      .then(() => {
+        failCount = 0;
+      })
       .catch((x) => {
         done.delete(j.key);
-        hold = Date.now() + 4000;
-        msg("load failed: " + x.message);
-        setTimeout(refresh, 4100);
+        failCount++;
+        const wait = Math.min(60000, 4000 * Math.pow(2, Math.min(failCount - 1, 4)));
+        hold = Date.now() + wait;
+        msg("load failed: " + x.message, failCount > 2);
+        if (
+          (typeof navigator === "undefined" || navigator.onLine) &&
+          failCount <= 4
+        ) {
+          clearTimeout(retryT);
+          retryT = setTimeout(refresh, wait + 100);
+        }
       })
       .finally(() => {
         act--;
@@ -235,10 +251,15 @@ function hashSync() {
 }
 
 function doRefresh() {
+  clearTimeout(retryT);
+  retryT = 0;
   jq.forEach((j) => done.delete(j.key));
   jq.length = 0;
   hashSync();
-  if (dcount > 60 && !pending()) wipe();
+  if (dcount > 60 || nodes.size > 20000 || ways.size > 4000) {
+    if (!pending()) wipe();
+    else pruneData();
+  }
   const m = [];
   if (L.d) {
     if (V.z < 16) m.push("zoom in to load data");
@@ -288,9 +309,117 @@ function wipe() {
   rel.clear();
   rels.clear();
   hist.length = 0;
+  redoS.length = 0;
+  DIFF.base.clear();
+  MS.clear();
+  hov = null;
+  hk = "";
+  if (typeof ch !== "undefined") ch = { t: 0, h: null };
   dcount = 0;
   BV++;
+  RV++;
   for (const k of [...done]) if (k[0] == "d") done.delete(k);
   if (sel && sel.t != "o") sel = null;
   rsel();
+}
+
+function pruneData() {
+  const S = SC(),
+    hw = Math.max(CW / S, 1 / 16384) * 1.5,
+    hh = Math.max(CH / S, 1 / 16384) * 1.5,
+    kx0 = V.x - hw,
+    kx1 = V.x + hw,
+    ky0 = V.y - hh,
+    ky1 = V.y + hh,
+    keepN = new Set(),
+    keepW = new Set(),
+    keepR = new Set(),
+    markRef = (k, id) => {
+      if (k == "n") keepN.add(id);
+      else if (k == "w") keepW.add(id);
+      else if (k == "r") keepR.add(id);
+    };
+  if (sel && sel.t != "o") markRef(sel.t, sel.id);
+  for (const k of MS) markRef(k[0], +k.slice(1));
+  for (const p of draft) {
+    if (p.n) keepN.add(p.n);
+    if (p.w) keepW.add(p.w);
+  }
+  if (draft.cont && draft.cont.w) keepW.add(draft.cont.w.id);
+  for (const stack of [hist, redoS])
+    for (const entry of stack)
+      for (const [k, id, o] of entry) {
+        markRef(k, id);
+        if (o && o.n) o.n.forEach((ni) => keepN.add(ni));
+        if (o && o.m) o.m.forEach((m) => markRef(m.type[0], m.ref));
+      }
+  rels.forEach((r) => {
+    let keep = r.st != 0 || keepR.has(r.id);
+    if (!keep)
+      for (const m of r.m) {
+        if (m.type == "node") {
+          const n = nodes.get(m.ref);
+          if (n && (n.st || (n.x >= kx0 && n.x <= kx1 && n.y >= ky0 && n.y <= ky1))) {
+            keep = true;
+            break;
+          }
+        } else if (m.type == "way") {
+          const w = ways.get(m.ref);
+          if (w && w.st != 3) {
+            wbb(w);
+            const b = w.b;
+            if (w.st || (b[2] >= kx0 && b[0] <= kx1 && b[3] >= ky0 && b[1] <= ky1)) {
+              keep = true;
+              break;
+            }
+          }
+        }
+      }
+    if (keep) {
+      keepR.add(r.id);
+      r.m.forEach((m) => markRef(m.type[0], m.ref));
+    }
+  });
+  ways.forEach((w) => {
+    wbb(w);
+    const b = w.b;
+    if (
+      w.st != 0 ||
+      keepW.has(w.id) ||
+      (b[2] >= kx0 && b[0] <= kx1 && b[3] >= ky0 && b[1] <= ky1)
+    ) {
+      keepW.add(w.id);
+      w.n.forEach((ni) => keepN.add(ni));
+    }
+  });
+  nodes.forEach((n, id) => {
+    if (
+      n.st == 0 &&
+      !keepN.has(id) &&
+      (n.x < kx0 || n.x > kx1 || n.y < ky0 || n.y > ky1)
+    ) {
+      nodes.delete(id);
+      DIFF.base.delete("n" + id);
+    }
+  });
+  ways.forEach((w, id) => {
+    if (!keepW.has(id)) {
+      ways.delete(id);
+      DIFF.base.delete("w" + id);
+    }
+  });
+  rels.forEach((r, id) => {
+    if (!keepR.has(id)) {
+      rels.delete(id);
+      DIFF.base.delete("r" + id);
+    }
+  });
+  for (const k of [...done]) if (k[0] == "d") done.delete(k);
+  dcount = 0;
+  BV++;
+  RV++;
+  rebuildRel();
+  hov = null;
+  hk = "";
+  if (typeof ch !== "undefined") ch = { t: 0, h: null };
 }

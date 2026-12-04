@@ -19,6 +19,7 @@
 // sidebar.js - sidebar and sheet content: selection, save panel, notes, popup menu
 
 function rsel() {
+  if (typeof acHide === "function") acHide();
   const d = $("sl");
   d.textContent = "";
   rab();

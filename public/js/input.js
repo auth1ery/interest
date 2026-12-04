@@ -80,7 +80,7 @@ c.addEventListener("pointermove", (e) => {
   if (e.pointerType == "mouse" && e.buttons == 0 && ptr.size) {
     ptr.clear();
     pinch = null;
-    endDrag(e, false);
+    endDrag(e, true);
   }
   if (e.pointerType == "mouse") {
     mouse = { x: e.offsetX, y: e.offsetY };
@@ -129,6 +129,7 @@ c.addEventListener("pointermove", (e) => {
     }
     for (const i of drag.ids) {
       const n = nodes.get(i);
+      if (!n) continue;
       n.x += dx / S;
       n.y += dy / S;
       setLL(n);
@@ -184,12 +185,15 @@ function endDrag(e, cancelled) {
   if (d.move) {
     moveObj = null;
     c.style.cursor = tool == "sel" ? "" : "crosshair";
-    if (d.mv) changed();
-    else msg("move cancelled");
+    if (d.mv) {
+      BV++;
+      changed();
+    } else msg("move cancelled");
     return;
   }
   if (d.node && d.mv) {
     connectDrop(d.node, e.offsetX, e.offsetY);
+    BV++;
     changed();
     return;
   }

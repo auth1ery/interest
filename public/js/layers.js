@@ -238,7 +238,7 @@ function bgInit() {
     }
     SRC.custom.u = v;
     localStorage.setItem("cu", v);
-    for (const k of [...tc.keys()]) if (k.startsWith("custom/")) tc.delete(k);
+    for (const k of [...tc.keys()]) if (k.startsWith("custom/")) tcEvict(k);
     if (v) src = "custom";
     bgInit();
   };

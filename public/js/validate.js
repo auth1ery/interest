@@ -53,8 +53,60 @@ function xing(a, b, c2, d) {
   return [a.x + t * r1x, a.y + t * r1y];
 }
 
+function cellsOf(a, b, cell) {
+  const fx0 = a.x / cell,
+    fy0 = a.y / cell,
+    fx1 = b.x / cell,
+    fy1 = b.y / cell;
+  let cx = Math.floor(fx0),
+    cy = Math.floor(fy0);
+  const ex = Math.floor(fx1),
+    ey = Math.floor(fy1);
+  if (cx === ex && cy === ey) return [cx + ":" + cy];
+  if (Math.abs(ex - cx) + Math.abs(ey - cy) > 256) return null;
+  if (Math.abs(ex - cx) <= 1 || Math.abs(ey - cy) <= 1) {
+    const x0 = Math.min(cx, ex),
+      x1 = Math.max(cx, ex),
+      y0 = Math.min(cy, ey),
+      y1 = Math.max(cy, ey),
+      r = [];
+    for (let x = x0; x <= x1; x++)
+      for (let y = y0; y <= y1; y++) r.push(x + ":" + y);
+    return r;
+  }
+  const dx = fx1 - fx0,
+    dy = fy1 - fy0,
+    sx = dx > 0 ? 1 : -1,
+    sy = dy > 0 ? 1 : -1,
+    tdx = Math.abs(1 / dx),
+    tdy = Math.abs(1 / dy);
+  let tmx = (dx > 0 ? cx + 1 - fx0 : fx0 - cx) * tdx,
+    tmy = (dy > 0 ? cy + 1 - fy0 : fy0 - cy) * tdy;
+  const r = [cx + ":" + cy];
+  let steps = 0;
+  while ((cx !== ex || cy !== ey) && steps++ < 512) {
+    if (Math.abs(tmx - tmy) < 1e-9) {
+      r.push(cx + sx + ":" + cy, cx + ":" + (cy + sy));
+      tmx += tdx;
+      tmy += tdy;
+      cx += sx;
+      cy += sy;
+    } else if (tmx < tmy) {
+      tmx += tdx;
+      cx += sx;
+    } else {
+      tmy += tdy;
+      cy += sy;
+    }
+    r.push(cx + ":" + cy);
+  }
+  return r;
+}
+
 function validate(all) {
+  if (!all && !pending()) return [];
   const out = [],
+    CAP = 300,
     ed = new Map(),
     isEd = (w) => {
       let v = ed.get(w.id);
@@ -75,54 +127,60 @@ function validate(all) {
     cell = 1 / 262144,
     grid = new Map(),
     segs = [],
+    longSegs = [],
+    edSegs = [],
     use = new Map();
   ws.forEach((w) =>
     new Set(w.n).forEach((i) => use.set(i, (use.get(i) || 0) + 1)),
   );
-  const cellsOf = (a, b) => {
-    const r = [],
-      cx0 = Math.floor(Math.min(a.x, b.x) / cell),
-      cx1 = Math.floor(Math.max(a.x, b.x) / cell),
-      cy0 = Math.floor(Math.min(a.y, b.y) / cell),
-      cy1 = Math.floor(Math.max(a.y, b.y) / cell);
-    for (let x = cx0; x <= cx1; x++)
-      for (let y = cy0; y <= cy1; y++) r.push(x + ":" + y);
-    return r;
-  };
-  for (const w of ws) {
-    if (!lcls(w)) continue;
-    for (let i = 0; i < w.n.length - 1; i++) {
-      const a = nodes.get(w.n[i]),
-        b = nodes.get(w.n[i + 1]),
-        idx = segs.length;
-      segs.push({ a, b, w, i });
-      for (const k of cellsOf(a, b)) {
-        let l = grid.get(k);
-        if (!l) grid.set(k, (l = []));
-        l.push(idx);
+  const hasEdW = all || ws.some((w) => lcls(w) && isEd(w));
+  if (hasEdW) {
+    for (const w of ws) {
+      if (!lcls(w)) continue;
+      const wEd = !all && isEd(w);
+      for (let i = 0; i < w.n.length - 1; i++) {
+        const a = nodes.get(w.n[i]),
+          b = nodes.get(w.n[i + 1]),
+          idx = segs.length,
+          cs = cellsOf(a, b, cell);
+        segs.push({ a, b, w, i, cs });
+        if (wEd) edSegs.push(idx);
+        if (!cs) {
+          longSegs.push(idx);
+          continue;
+        }
+        for (const k of cs) {
+          let l = grid.get(k);
+          if (!l) grid.set(k, (l = []));
+          l.push(idx);
+        }
       }
     }
-  }
-  const seen = new Set();
-  for (const lst of grid.values())
-    for (let j = 0; j < lst.length; j++)
-      for (let k = j + 1; k < lst.length; k++) {
-        const s1 = segs[lst[j]],
-          s2 = segs[lst[k]],
-          key = Math.min(lst[j], lst[k]) + "|" + Math.max(lst[j], lst[k]);
-        if (seen.has(key)) continue;
+    const seen = new Set(),
+      checkPair = (i1, i2) => {
+        if (out.length >= CAP) return;
+        const key = i1 < i2 ? i1 + "|" + i2 : i2 + "|" + i1;
+        if (seen.has(key)) return;
         seen.add(key);
-        const w1 = s1.w,
+        const s1 = segs[i1],
+          s2 = segs[i2],
+          w1 = s1.w,
           w2 = s2.w;
-        if (!all && !isEd(w1) && !isEd(w2)) continue;
-        if (lcls(w1) != lcls(w2) || lyr(w1) != lyr(w2)) continue;
+        if (lcls(w1) != lcls(w2) || lyr(w1) != lyr(w2)) return;
+        if (
+          Math.max(s1.a.x, s1.b.x) < Math.min(s2.a.x, s2.b.x) ||
+          Math.min(s1.a.x, s1.b.x) > Math.max(s2.a.x, s2.b.x) ||
+          Math.max(s1.a.y, s1.b.y) < Math.min(s2.a.y, s2.b.y) ||
+          Math.min(s1.a.y, s1.b.y) > Math.max(s2.a.y, s2.b.y)
+        )
+          return;
         const a1 = w1.n[s1.i],
           b1 = w1.n[s1.i + 1],
           a2 = w2.n[s2.i],
           b2 = w2.n[s2.i + 1];
-        if (a1 == a2 || a1 == b2 || b1 == a2 || b1 == b2) continue;
+        if (a1 == a2 || a1 == b2 || b1 == a2 || b1 == b2) return;
         const p = xing(s1.a, s1.b, s2.a, s2.b);
-        if (!p) continue;
+        if (!p) return;
         out.push({
           m:
             w1 === w2
@@ -136,82 +194,124 @@ function validate(all) {
           x: p[0],
           y: p[1],
         });
+      };
+    if (all) {
+      for (const lst of grid.values()) {
+        if (out.length >= CAP) break;
+        for (let j = 0; j < lst.length && out.length < CAP; j++)
+          for (let k = j + 1; k < lst.length && out.length < CAP; k++)
+            checkPair(lst[j], lst[k]);
       }
+      for (const si of longSegs) {
+        if (out.length >= CAP) break;
+        for (let sj = 0; sj < segs.length && out.length < CAP; sj++)
+          if (si !== sj) checkPair(si, sj);
+      }
+    } else {
+      for (const si of edSegs) {
+        if (out.length >= CAP) break;
+        const cs = segs[si].cs;
+        if (!cs) {
+          for (let sj = 0; sj < segs.length && out.length < CAP; sj++)
+            if (si !== sj) checkPair(si, sj);
+          continue;
+        }
+        for (const k of cs) {
+          for (const sj of grid.get(k) || []) {
+            if (si !== sj) checkPair(si, sj);
+            if (out.length >= CAP) break;
+          }
+          if (out.length >= CAP) break;
+        }
+        for (const sj of longSegs) {
+          if (si !== sj) checkPair(si, sj);
+          if (out.length >= CAP) break;
+        }
+      }
+    }
+  }
   const thr = 1.5 / mpu(LAT(V.y)),
     hws = ws.filter((w) => lcls(w) == "h");
-  for (const w of hws) {
-    if (w.n[0] == w.n[w.n.length - 1] || (!all && !isEd(w))) continue;
-    for (const id of [w.n[0], w.n[w.n.length - 1]]) {
-      const n = nodes.get(id);
-      if (use.get(id) != 1 || n.t.barrier || n.t.noexit) continue;
-      const cx = Math.floor(n.x / cell),
-        cy = Math.floor(n.y / cell);
-      let best = null,
-        bd = thr * thr;
-      for (let x = cx - 1; x <= cx + 1; x++)
-        for (let y = cy - 1; y <= cy + 1; y++)
-          for (const si of grid.get(x + ":" + y) || []) {
-            const s = segs[si];
-            if (s.w === w || lcls(s.w) != "h" || lyr(s.w) != lyr(w)) continue;
-            const r = sd(n.x, n.y, s.a.x, s.a.y, s.b.x, s.b.y);
-            if (r[0] < bd) {
-              bd = r[0];
-              best = s;
-            }
+  if (hasEdW) {
+    for (const w of hws) {
+      if (out.length >= CAP) break;
+      if (w.n[0] == w.n[w.n.length - 1] || (!all && !isEd(w))) continue;
+      for (const id of [w.n[0], w.n[w.n.length - 1]]) {
+        if (out.length >= CAP) break;
+        const n = nodes.get(id);
+        if (use.get(id) != 1 || n.t.barrier || n.t.noexit) continue;
+        const cx = Math.floor(n.x / cell),
+          cy = Math.floor(n.y / cell);
+        let best = null,
+          bd = thr * thr;
+        const testSeg = (si) => {
+          const s = segs[si];
+          if (s.w === w || lcls(s.w) != "h" || lyr(s.w) != lyr(w)) return;
+          const r = sd(n.x, n.y, s.a.x, s.a.y, s.b.x, s.b.y);
+          if (r[0] < bd) {
+            bd = r[0];
+            best = s;
           }
-      if (best)
+        };
+        for (let x = cx - 1; x <= cx + 1; x++)
+          for (let y = cy - 1; y <= cy + 1; y++)
+            for (const si of grid.get(x + ":" + y) || []) testSeg(si);
+        for (const si of longSegs) testSeg(si);
+        if (best)
+          out.push({
+            m:
+              "almost a junction: " +
+              title(w, "way") +
+              " / " +
+              title(best.w, "way"),
+            t: "n",
+            id,
+            x: n.x,
+            y: n.y,
+          });
+      }
+    }
+    const byNode = new Map(),
+      hw = hws.filter(
+        (w) => !/^(construction|bus_stop|platform)$/.test(w.t.highway),
+      ),
+      sw = new Set();
+    for (const w of hw)
+      for (const i of new Set(w.n)) {
+        let a = byNode.get(i);
+        if (!a) byNode.set(i, (a = []));
+        a.push(w);
+      }
+    for (const w0 of hw) {
+      if (out.length >= CAP) break;
+      if (sw.has(w0.id) || (!all && !isEd(w0))) continue;
+      const comp = [],
+        q = [w0];
+      sw.add(w0.id);
+      while (q.length) {
+        const w = q.pop();
+        comp.push(w);
+        for (const i of w.n)
+          for (const o of byNode.get(i) || [])
+            if (!sw.has(o.id)) {
+              sw.add(o.id);
+              q.push(o);
+            }
+      }
+      if (comp.length <= VAL.island && (all || comp.some(isEd))) {
+        const n = nodes.get(w0.n[0]);
         out.push({
           m:
-            "almost a junction: " +
-            title(w, "way") +
-            " / " +
-            title(best.w, "way"),
-          t: "n",
-          id,
+            "disconnected highway, " +
+            comp.length +
+            " way(s): " +
+            title(w0, "way"),
+          t: "w",
+          id: w0.id,
           x: n.x,
           y: n.y,
         });
-    }
-  }
-  const byNode = new Map(),
-    hw = hws.filter(
-      (w) => !/^(construction|bus_stop|platform)$/.test(w.t.highway),
-    ),
-    sw = new Set();
-  for (const w of hw)
-    for (const i of new Set(w.n)) {
-      let a = byNode.get(i);
-      if (!a) byNode.set(i, (a = []));
-      a.push(w);
-    }
-  for (const w0 of hw) {
-    if (sw.has(w0.id)) continue;
-    const comp = [],
-      q = [w0];
-    sw.add(w0.id);
-    while (q.length) {
-      const w = q.pop();
-      comp.push(w);
-      for (const i of w.n)
-        for (const o of byNode.get(i))
-          if (!sw.has(o.id)) {
-            sw.add(o.id);
-            q.push(o);
-          }
-    }
-    if (comp.length <= VAL.island && (all || comp.some(isEd))) {
-      const n = nodes.get(w0.n[0]);
-      out.push({
-        m:
-          "disconnected highway, " +
-          comp.length +
-          " way(s): " +
-          title(w0, "way"),
-        t: "w",
-        id: w0.id,
-        x: n.x,
-        y: n.y,
-      });
+      }
     }
   }
   const dc = 0.1 / mpu(LAT(V.y)),
@@ -226,6 +326,7 @@ function validate(all) {
     else dk.set(key, [n]);
   });
   for (const l of dk.values()) {
+    if (out.length >= CAP) break;
     if (l.length < 2 || (!all && !l.some((n) => n.st))) continue;
     out.push({
       m: "duplicate nodes (" + l.length + ") at the same spot",
@@ -235,35 +336,40 @@ function validate(all) {
       y: l[0].y,
     });
   }
-  for (const w of ws) {
-    const cl = lcls(w);
-    if ((cl != "h" && cl != "r") || (!all && !isEd(w))) continue;
-    for (let i = 1; i < w.n.length - 1; i++) {
-      const p = nodes.get(w.n[i - 1]),
-        c0 = nodes.get(w.n[i]),
-        q = nodes.get(w.n[i + 1]),
-        ax = p.x - c0.x,
-        ay = p.y - c0.y,
-        bx = q.x - c0.x,
-        by = q.y - c0.y,
-        la = Math.hypot(ax, ay),
-        lb = Math.hypot(bx, by);
-      if (!la || !lb) continue;
-      const ang =
-        (Math.acos(Math.max(-1, Math.min(1, (ax * bx + ay * by) / (la * lb)))) *
-          180) /
-        Math.PI;
-      if (ang < 20)
-        out.push({
-          m: "sharp angle " + ang.toFixed(0) + " deg: " + title(w, "way"),
-          t: "n",
-          id: c0.id,
-          x: c0.x,
-          y: c0.y,
-        });
+  if (hasEdW) {
+    for (const w of ws) {
+      if (out.length >= CAP) break;
+      const cl = lcls(w);
+      if ((cl != "h" && cl != "r") || (!all && !isEd(w))) continue;
+      for (let i = 1; i < w.n.length - 1 && out.length < CAP; i++) {
+        const p = nodes.get(w.n[i - 1]),
+          c0 = nodes.get(w.n[i]),
+          q = nodes.get(w.n[i + 1]),
+          ax = p.x - c0.x,
+          ay = p.y - c0.y,
+          bx = q.x - c0.x,
+          by = q.y - c0.y,
+          la = Math.hypot(ax, ay),
+          lb = Math.hypot(bx, by);
+        if (!la || !lb) continue;
+        const ang =
+          (Math.acos(
+            Math.max(-1, Math.min(1, (ax * bx + ay * by) / (la * lb))),
+          ) *
+            180) /
+          Math.PI;
+        if (ang < 20)
+          out.push({
+            m: "sharp angle " + ang.toFixed(0) + " deg: " + title(w, "way"),
+            t: "n",
+            id: c0.id,
+            x: c0.x,
+            y: c0.y,
+          });
+      }
     }
   }
-  return out.slice(0, 300);
+  return out;
 }
 
 const VB = { sig: "", t: 0 };
@@ -358,10 +464,6 @@ function rvalid(d) {
     }),
   );
 }
-
-addEventListener("pointerup", () => {
-  VB.sig = "";
-});
 
 function goIssue(it) {
   jump(LAT(it.y), LON(it.x), Math.max(V.z, 19));

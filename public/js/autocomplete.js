@@ -44,6 +44,8 @@ function taginfo(path, p) {
 }
 
 function acHide() {
+  clearTimeout(AC.tm);
+  AC.tm = 0;
   AC.inp = null;
   AC.items = [];
   AC.i = -1;
@@ -52,7 +54,11 @@ function acHide() {
 
 function acShow() {
   acb.textContent = "";
-  if (!AC.inp || !AC.items.length) {
+  if (!AC.inp || !AC.inp.isConnected) {
+    acHide();
+    return;
+  }
+  if (!AC.items.length) {
     acb.hidden = true;
     return;
   }
@@ -143,7 +149,7 @@ function acUpdate() {
               c: x.count,
               d: x.description || "",
             }));
-      if (my != AC.tick || AC.inp != inp) return;
+      if (my != AC.tick || AC.inp != inp || !inp.isConnected) return;
       const cur = AC.items[AC.i] && AC.items[AC.i].t,
         seen = new Set(loc.map((x) => x.t));
       AC.items = loc
@@ -185,7 +191,7 @@ function acBind(inp, kind) {
   });
   inp.addEventListener("blur", () =>
     setTimeout(() => {
-      if (AC.inp == inp) acHide();
+      if (AC.inp == inp && document.activeElement !== inp) acHide();
     }, 120),
   );
   inp.addEventListener("keydown", (e) => {
@@ -228,6 +234,7 @@ let gtok = 0,
 function guideFor(inp) {
   clearTimeout(gt);
   gt = setTimeout(() => {
+    if (!inp.isConnected || !inp.parentNode) return;
     const r = inp.parentNode,
       k = r.children[0].value.trim(),
       v = inp.classList.contains("v") ? r.children[1].value.trim() : "";

@@ -32,10 +32,24 @@ function poi(t) {
   return null;
 }
 
+const twCache = new Map();
+
+function textW(s) {
+  let w = twCache.get(s);
+  if (w === undefined) {
+    w = g.measureText(s).width;
+    if (twCache.size > 1000) twCache.clear();
+    twCache.set(s, w);
+  }
+  return w;
+}
+
 function arrows(w, od, S, ox, oy) {
   g.fillStyle = dm ? "#fff" : "#000";
   g.globalAlpha = 0.7;
-  let acc = 30;
+  g.beginPath();
+  let acc = 30,
+    any = 0;
   for (let i = 0; i < w.n.length - 1; i++) {
     const a = nodes.get(w.n[i]),
       e = nodes.get(w.n[i + 1]);
@@ -46,26 +60,24 @@ function arrows(w, od, S, ox, oy) {
       ey = e.y * S + oy,
       len = Math.hypot(ex - sx, ey - sy);
     if (len < 1) continue;
-    const ang = Math.atan2(ey - sy, ex - sx) + (od < 0 ? Math.PI : 0);
+    const ang = Math.atan2(ey - sy, ex - sx) + (od < 0 ? Math.PI : 0),
+      ca = Math.cos(ang),
+      sa = Math.sin(ang);
     let d = acc;
     for (; d < len; d += 70) {
       const px = sx + ((ex - sx) * d) / len,
         py = sy + ((ey - sy) * d) / len;
       if (px < -9 || px > CW + 9 || py < -9 || py > CH + 9) continue;
-      g.save();
-      g.translate(px, py);
-      g.rotate(ang);
-      g.beginPath();
-      g.moveTo(5, 0);
-      g.lineTo(-4, -4);
-      g.lineTo(-2, 0);
-      g.lineTo(-4, 4);
+      any = 1;
+      g.moveTo(px + 5 * ca, py + 5 * sa);
+      g.lineTo(px - 4 * ca + 4 * sa, py - 4 * sa - 4 * ca);
+      g.lineTo(px - 2 * ca, py - 2 * sa);
+      g.lineTo(px - 4 * ca - 4 * sa, py - 4 * sa + 4 * ca);
       g.closePath();
-      g.fill();
-      g.restore();
     }
     acc = d - len;
   }
+  if (any) g.fill();
   g.globalAlpha = 1;
 }
 
@@ -86,13 +98,18 @@ function labels(S, ox, oy) {
     return true;
   };
   const word = (s, x, y, ang, col) => {
+    g.lineWidth = 3;
+    g.strokeStyle = halo;
+    g.fillStyle = col;
+    if (!ang) {
+      g.strokeText(s, x, y);
+      g.fillText(s, x, y);
+      return;
+    }
     g.save();
     g.translate(x, y);
     g.rotate(ang);
-    g.lineWidth = 3;
-    g.strokeStyle = halo;
     g.strokeText(s, 0, 0);
-    g.fillStyle = col;
     g.fillText(s, 0, 0);
     g.restore();
   };
@@ -119,7 +136,7 @@ function labels(S, ox, oy) {
     const s =
       (V.z >= 17.5 && n.t.name) || (V.z >= 18 && n.t["addr:housenumber"]) || "";
     if (!s) return;
-    const w = g.measureText(s).width;
+    const w = textW(s);
     if (free(x - w / 2 - 2, y + (p ? 9 : 4), w + 4, 13))
       word(s, x, y + (p ? 15 : 10), 0, fg);
   });
@@ -144,7 +161,7 @@ function labels(S, ox, oy) {
         ? (V.z >= 17 && t.name) || (V.z >= 18 && t["addr:housenumber"]) || ""
         : t.name || t.ref || "";
     if (!s) return;
-    const tw = g.measureText(s).width;
+    const tw = textW(s);
     if (ar) {
       const cx = ((b[0] + b[2]) / 2) * S + ox,
         cy = ((b[1] + b[3]) / 2) * S + oy;

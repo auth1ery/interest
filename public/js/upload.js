@@ -187,12 +187,19 @@ function reset() {
   rel.clear();
   rels.clear();
   hist.length = 0;
+  redoS.length = 0;
+  MS.clear();
+  hov = null;
+  hk = "";
+  if (typeof ch !== "undefined") ch = { t: 0, h: null };
   sel = null;
   draft = [];
   dcount = 0;
   BV++;
+  RV++;
   for (const k of [...done]) if (k[0] == "d") done.delete(k);
   changed();
+  saveDraftNow();
   refresh();
   DIFF.base.clear();
   VAL.list = [];
@@ -205,12 +212,19 @@ const slim = (o) => {
   delete r.b;
   delete r.bv;
   delete r.s;
+  delete r.ar;
   delete r.rings;
   delete r.rv;
   return r;
 };
 
-function saveDraft() {
+let draftT = 0,
+  draftDirty = 0;
+
+function saveDraftNow() {
+  clearTimeout(draftT);
+  draftT = 0;
+  draftDirty = 0;
   try {
     if (!pending()) {
       localStorage.removeItem("dr");
@@ -238,6 +252,16 @@ function saveDraft() {
     );
   } catch (e) {}
 }
+
+function saveDraft() {
+  draftDirty = 1;
+  clearTimeout(draftT);
+  draftT = setTimeout(saveDraftNow, 300);
+}
+
+addEventListener("pagehide", () => {
+  if (draftDirty) saveDraftNow();
+});
 
 function loadDraft() {
   try {

@@ -245,14 +245,18 @@ async function loadFull(r) {
   }
 }
 
-function rmembers(d, o) {
+function rmembers(d, o, all) {
+  const box = el("div");
   d.append(
     el("br"),
     el("b", { textContent: "members (" + o.m.length + ") " }),
     el("button", { textContent: "load all", onclick: () => loadFull(o) }),
+    box,
   );
-  o.m.forEach((m, i) => {
-    const obj = store(m.type[0]).get(m.ref),
+  const lim = all ? o.m.length : Math.min(o.m.length, 100);
+  for (let i = 0; i < lim; i++) {
+    const m = o.m[i],
+      obj = store(m.type[0]).get(m.ref),
       mv = (dx) => () => {
         const j = i + dx;
         if (j < 0 || j >= o.m.length) return;
@@ -260,7 +264,7 @@ function rmembers(d, o) {
           [o.m[i], o.m[j]] = [o.m[j], o.m[i]];
         });
       };
-    d.append(
+    box.append(
       el(
         "div",
         null,
@@ -295,7 +299,22 @@ function rmembers(d, o) {
         }),
       ),
     );
-  });
+  }
+  if (!all && o.m.length > 100)
+    box.append(
+      el("button", {
+        textContent: "show all (" + o.m.length + ")",
+        onclick: () => {
+          box.replaceWith(
+            (() => {
+              const tmp = el("div");
+              rmembers(tmp, o, true);
+              return tmp.lastChild;
+            })(),
+          );
+        },
+      }),
+    );
 }
 
 function rlist(d) {

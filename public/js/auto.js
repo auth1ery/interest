@@ -187,22 +187,21 @@ function sideRun(arr, R, thr, a, b, minRun) {
 function dp(a, eps) {
   if (a.length < 3) return a.slice();
   const keep = new Uint8Array(a.length),
-    stack = [[0, a.length - 1]];
+    stack = [[0, a.length - 1]],
+    eps2 = eps * eps;
   keep[0] = keep[a.length - 1] = 1;
   while (stack.length) {
     const [s, e] = stack.pop();
-    let md = 0,
+    let md2 = 0,
       mi = -1;
     for (let i = s + 1; i < e; i++) {
-      const d = Math.sqrt(
-        sd(a[i][0], a[i][1], a[s][0], a[s][1], a[e][0], a[e][1])[0],
-      );
-      if (d > md) {
-        md = d;
+      const d2 = sd(a[i][0], a[i][1], a[s][0], a[s][1], a[e][0], a[e][1])[0];
+      if (d2 > md2) {
+        md2 = d2;
         mi = i;
       }
     }
-    if (md > eps && mi > 0) {
+    if (md2 > eps2 && mi > 0) {
       keep[mi] = 1;
       stack.push([s, mi], [mi, e]);
     }
@@ -334,7 +333,7 @@ function autoClear() {
 }
 
 function autoSync() {
-  const base = AUTO.en && src != "none" && V.z >= 16,
+  const base = AUTO.en && src != "none" && V.z >= 16 && !ptr.size && !drag,
     mode = !base
       ? ""
       : tool == "way" && draft.length >= 2
@@ -600,15 +599,20 @@ function autoArea() {
     d = img.d,
     sz = img.size,
     lb = new Float32Array(n * 3),
+    got = new Uint8Array(n),
     kk = f * f;
-  for (let y = 0; y < gw; y++)
-    for (let x = 0; x < gw; x++) {
+  const getLab = (x, y) => {
+    const idx = y * gw + x;
+    if (!got[idx]) {
+      got[idx] = 1;
       let r = 0,
         gg = 0,
         b = 0;
+      const bx = x * f,
+        by = y * f;
       for (let j = 0; j < f; j++)
         for (let i = 0; i < f; i++) {
-          const q = ((y * f + j) * sz + x * f + i) * 4;
+          const q = ((by + j) * sz + bx + i) * 4;
           r += d[q];
           gg += d[q + 1];
           b += d[q + 2];
@@ -618,9 +622,11 @@ function autoArea() {
         Math.round(gg / kk),
         Math.round(b / kk),
         lb,
-        (y * gw + x) * 3,
+        idx * 3,
       );
     }
+    return idx * 3;
+  };
   const sx = Math.max(
       3,
       Math.min(gw - 4, Math.round((tu[0] * W - img.x0) / f)),
@@ -632,7 +638,7 @@ function autoArea() {
     cnt = 0;
   for (let j = -3; j <= 3; j++)
     for (let i = -3; i <= 3; i++) {
-      const k = ((sy + j) * gw + sx + i) * 3;
+      const k = getLab(sx + i, sy + j);
       sl += lb[k];
       sa += lb[k + 1];
       sb += lb[k + 2];
@@ -649,12 +655,17 @@ function autoArea() {
     }
   spread /= cnt;
   const thr = Math.max(12, Math.min(38, 9 + 2.5 * spread)),
+    thr2 = thr * thr,
     mask = new Uint8Array(n),
     stack = new Int32Array(n),
     si = sy * gw + sx;
   let top = 0,
     area = 0,
-    edge = false;
+    edge = false,
+    minX = sx,
+    maxX = sx,
+    minY = sy,
+    maxY = sy;
   mask[si] = 1;
   stack[top++] = si;
   while (top) {
@@ -662,15 +673,25 @@ function autoArea() {
       x = p % gw,
       y = (p / gw) | 0;
     area++;
-    if (x == 0 || y == 0 || x == gw - 1 || y == gw - 1) edge = true;
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+    if (x == 0 || y == 0 || x == gw - 1 || y == gw - 1 || area > 80000) {
+      edge = true;
+      break;
+    }
     for (let k = 0; k < 4; k++) {
       const nx = x + (k == 0 ? 1 : k == 1 ? -1 : 0),
         ny = y + (k == 2 ? 1 : k == 3 ? -1 : 0);
       if (nx < 0 || ny < 0 || nx >= gw || ny >= gw) continue;
       const ni = ny * gw + nx;
       if (mask[ni]) continue;
-      const q = ni * 3;
-      if (Math.hypot(lb[q] - sl, lb[q + 1] - sa, lb[q + 2] - sb) < thr) {
+      const q = getLab(nx, ny),
+        dl = lb[q] - sl,
+        da = lb[q + 1] - sa,
+        db = lb[q + 2] - sb;
+      if (dl * dl + da * da + db * db < thr2) {
         mask[ni] = 1;
         stack[top++] = ni;
       }
@@ -684,9 +705,13 @@ function autoArea() {
     msg("autocomplete: region too small or too noisy here");
     return;
   }
-  const m2 = new Uint8Array(n);
-  for (let y = 1; y < gw - 1; y++)
-    for (let x = 1; x < gw - 1; x++) {
+  const m2 = new Uint8Array(n),
+    y0 = Math.max(1, minY - 1),
+    y1 = Math.min(gw - 2, maxY + 1),
+    x0 = Math.max(1, minX - 1),
+    x1 = Math.min(gw - 2, maxX + 1);
+  for (let y = y0; y <= y1; y++)
+    for (let x = x0; x <= x1; x++) {
       let c2 = 0;
       for (let j = -1; j <= 1; j++)
         for (let i = -1; i <= 1; i++) c2 += mask[(y + j) * gw + x + i];

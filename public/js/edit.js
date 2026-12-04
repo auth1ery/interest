@@ -48,11 +48,15 @@ function hit(x, y, tn, ex, all) {
     so = selNodes(),
     drw = tool == "way" || tool == "area" || tool == "node",
     rn = TOUCH ? 26 : 14,
-    rw = TOUCH ? 20 : 12;
+    rw = TOUCH ? 20 : 12,
+    mn = rn / S,
+    u = V.x + (x - CW / 2) / S,
+    v = V.y + (y - CH / 2) / S;
   let best = null,
     bd = rn * rn;
   if (tn)
     notes.forEach((n) => {
+      if (n.x < u - mn || n.x > u + mn || n.y < v - mn || n.y > v + mn) return;
       const dx = n.x * S + ox - x,
         dy = n.y * S + oy - y,
         d = dx * dx + dy * dy;
@@ -64,7 +68,15 @@ function hit(x, y, tn, ex, all) {
   if (best) return best;
   const sv = V.z >= 17.5 || drw || all;
   nodes.forEach((n) => {
-    if (n.id === ex || n.st == 3 || !(sv || n.st || has(n.t) || so.has(n.id)))
+    if (
+      n.st == 3 ||
+      n.id === ex ||
+      n.x < u - mn ||
+      n.x > u + mn ||
+      n.y < v - mn ||
+      n.y > v + mn ||
+      !(sv || n.st || has(n.t) || so.has(n.id))
+    )
       return;
     const dx = n.x * S + ox - x,
       dy = n.y * S + oy - y,
@@ -76,9 +88,7 @@ function hit(x, y, tn, ex, all) {
   });
   if (best) return best;
   bd = rw * rw;
-  const m = (rw + 2) / S,
-    u = V.x + (x - CW / 2) / S,
-    v = V.y + (y - CH / 2) / S;
+  const m = (rw + 2) / S;
   ways.forEach((w) => {
     if (w.st == 3 || (ex !== undefined && w.n.includes(ex))) return;
     wbb(w);
@@ -135,7 +145,18 @@ function select(t, id, o, at) {
     !inWaysList(p.id).length
   ) {
     nodes.delete(p.id);
+    DIFF.base.delete("n" + p.id);
+    const top = hist[hist.length - 1];
+    if (
+      top &&
+      top.length === 1 &&
+      top[0][0] === "n" &&
+      top[0][1] === p.id &&
+      top[0][2] === null
+    )
+      hist.pop();
     changed();
+    hashSync();
     return;
   }
   rsel();
@@ -264,6 +285,7 @@ function snap(list) {
 function touch(o) {
   if (!o.st) o.st = 1;
   o.s = 0;
+  o.ar = undefined;
 }
 
 function undo() {
@@ -410,8 +432,10 @@ function hover(e) {
   const x = e.offsetX,
     y = e.offsetY;
   if (tool == "way" || tool == "area" || tool == "node") {
-    const s = snapAt(x, y, e.altKey, e.shiftKey);
+    const s = snapAt(x, y, e.altKey, e.shiftKey),
+      k = s.close ? "c" : s.h ? s.h.k + s.h.o.id + (s.h.i ?? "") : "";
     hov = s;
+    c.style.cursor = s.h || s.close ? "pointer" : "crosshair";
     if (draft.length)
       msg(
         tool +
@@ -427,8 +451,12 @@ function hover(e) {
                 : ", snapping to way"
               : "") +
           ", enter finishes",
+        true,
       );
-    draw();
+    if (draft.length || k != hk) {
+      hk = k;
+      draw();
+    } else if (tool == "area" && typeof autoSync === "function") autoSync();
     return;
   }
   if (tool != "sel" || drag) return;

@@ -25,18 +25,25 @@ let lasso = null,
 
 function batch(fn) {
   const h0 = hist.length;
-  fn();
-  if (hist.length - h0 < 2) return;
-  const merged = [],
-    seen = new Set();
-  for (const e of hist.splice(h0))
-    for (const r of e) {
-      const key = r[0] + r[1];
-      if (seen.has(key)) continue;
-      seen.add(key);
-      merged.push(r);
-    }
-  hist.push(merged);
+  batching++;
+  try {
+    fn();
+  } finally {
+    batching--;
+  }
+  if (hist.length - h0 >= 2) {
+    const merged = [],
+      seen = new Set();
+    for (const e of hist.splice(h0))
+      for (const r of e) {
+        const key = r[0] + r[1];
+        if (seen.has(key)) continue;
+        seen.add(key);
+        merged.push(r);
+      }
+    hist.push(merged);
+  }
+  if (!batching) changed();
 }
 
 function eachSel(t, fn, ks = [...MS]) {
@@ -460,3 +467,12 @@ const lassoEnd = (e) => {
 $("mw").addEventListener("pointerup", lassoEnd, true);
 
 $("mw").addEventListener("pointercancel", lassoEnd, true);
+
+c.addEventListener("lostpointercapture", lassoEnd);
+
+addEventListener("blur", () => {
+  if (lasso) {
+    lasso = null;
+    draw();
+  }
+});

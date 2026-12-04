@@ -33,6 +33,7 @@ const acts = {
       msg("no changes to save");
       return;
     }
+    if (MOB() && pcur) pane("");
     view = "save";
     sheet(1);
     rsel();
@@ -50,6 +51,7 @@ const acts = {
     else login();
   },
   tags: () => {
+    if (MOB() && pcur) pane("");
     sheet(1);
     rsel();
   },
@@ -163,6 +165,20 @@ $("mw").addEventListener("pointerup", swEnd, true);
 
 $("mw").addEventListener("pointercancel", swEnd, true);
 
+c.addEventListener("lostpointercapture", swEnd);
+
+addEventListener("blur", () => {
+  SW.drag = -1;
+});
+
+document.addEventListener(
+  "pointerdown",
+  (e) => {
+    if (!$("pk").hidden && !$("pk").contains(e.target)) $("pk").hidden = true;
+  },
+  true,
+);
+
 addEventListener("keydown", (e) => {
   modKey(e);
   if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
@@ -233,12 +249,17 @@ addEventListener("keydown", (e) => {
     } else if (pcur) pane("");
     else if (tool != "sel") setTool("sel");
     else select(null);
-  } else if (k == "Enter" && MEAS.on) measDone();
-  else if (k == "Enter" && draft.length) finish(tool == "area");
-  else if (k == " " && (tool == "way" || tool == "area") && mouse) {
+  } else if (k == "Enter" && MEAS.on) {
+    e.preventDefault();
+    measDone();
+  } else if (k == "Enter" && draft.length) {
+    e.preventDefault();
+    finish(tool == "area");
+  } else if (k == " " && (tool == "way" || tool == "area") && mouse) {
     e.preventDefault();
     click(mouse.x, mouse.y, e.altKey, e.shiftKey);
   } else if (k == "Delete" || k == "Backspace") {
+    if (draft.length || MS.size > 1 || sel) e.preventDefault();
     if (draft.length) {
       draft.pop();
       draw();

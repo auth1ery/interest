@@ -35,6 +35,16 @@ mq.onchange = theme;
 
 const tc = new Map();
 
+let tileRetryT = 0;
+
+function tcEvict(k) {
+  const t = tc.get(k);
+  if (!t) return;
+  t.onload = t.onerror = null;
+  if (t.ld === 0) t.src = "";
+  tc.delete(k);
+}
+
 function tileUrl(z, x, y, s = src) {
   return (SRC[s].u || "")
     .replaceAll("{z}", z)
@@ -46,27 +56,47 @@ function tileUrl(z, x, y, s = src) {
 
 function tile(z, x, y, s = src) {
   const k = s + "/" + z + "/" + x + "/" + y;
-  let t = tc.get(k);
+  let t = tc.get(k),
+    errN = 0;
   if (t) {
-    if (t.ld != -1 || Date.now() - t.et < 4000) return t;
     tc.delete(k);
+    tc.set(k, t);
+    if (t.ld != -1) return t;
+    errN = t.errN || 1;
+    const wait = 4000 * Math.pow(2, Math.min(errN - 1, 4));
+    if (errN >= 4 || Date.now() - t.et < wait) return t;
+    tcEvict(k);
   }
   t = new Image();
   if (SRC[s].cors) t.crossOrigin = "anonymous";
   t.ld = 0;
   t.et = 0;
+  t.errN = errN;
   t.onload = () => {
     t.ld = 1;
+    t.errN = 0;
     draw();
   };
   t.onerror = () => {
     t.ld = -1;
     t.et = Date.now();
-    setTimeout(draw, 4100);
+    t.errN = (t.errN || 0) + 1;
+    if (
+      t.errN < 4 &&
+      (typeof navigator === "undefined" || navigator.onLine)
+    ) {
+      const wait = 4000 * Math.pow(2, Math.min(t.errN - 1, 4)) + 100;
+      if (!tileRetryT) {
+        tileRetryT = setTimeout(() => {
+          tileRetryT = 0;
+          draw();
+        }, wait);
+      }
+    }
   };
   t.src = tileUrl(z, x, y, s);
   tc.set(k, t);
-  if (tc.size > 400) tc.delete(tc.keys().next().value);
+  if (tc.size > 400) tcEvict(tc.keys().next().value);
   return t;
 }
 
@@ -179,26 +209,28 @@ const zf = () => Math.max(0.4, Math.min(1, 0.4 + (V.z - 15) * 0.2));
 const lw = (o) => (isArea(o) ? 2 : +sty(o)[1]) * zf();
 
 function isArea(w) {
+  if (w.ar !== undefined) return w.ar;
   const n = w.n,
     t = w.t;
-  if (n.length < 4 || n[0] != n[n.length - 1]) return false;
-  if (t.area == "yes") return true;
-  if (t.area == "no") return false;
-  if (t.highway || t.barrier || t.waterway || t.railway || t.junction)
-    return false;
-  return !!(
-    t.building ||
-    t.landuse ||
-    t.leisure ||
-    t.amenity ||
-    t.natural ||
-    t.shop ||
-    t.tourism ||
-    t.man_made ||
-    t.historic ||
-    t.place ||
-    t.power
-  );
+  let r = false;
+  if (n.length >= 4 && n[0] == n[n.length - 1]) {
+    if (t.area == "yes") r = true;
+    else if (t.area != "no" && !(t.highway || t.barrier || t.waterway || t.railway || t.junction))
+      r = !!(
+        t.building ||
+        t.landuse ||
+        t.leisure ||
+        t.amenity ||
+        t.natural ||
+        t.shop ||
+        t.tourism ||
+        t.man_made ||
+        t.historic ||
+        t.place ||
+        t.power
+      );
+  }
+  return (w.ar = r);
 }
 
 function wpath(w, S, ox, oy) {
@@ -275,6 +307,8 @@ function data(S, ox, oy) {
       g.lineWidth = 9 * z;
       g.globalAlpha = 0.4;
       for (const w of by[s]) {
+        const b = w.b;
+        if ((b[2] - b[0]) * S < 5 && (b[3] - b[1]) * S < 5) continue;
         g.save();
         wpath(w, S, ox, oy);
         g.clip();

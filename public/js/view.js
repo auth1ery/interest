@@ -37,13 +37,17 @@ function size() {
     V.y += (CH - oh) / 2 / S;
     clampV();
   }
-  c.width = Math.round(CW * DPR);
-  c.height = Math.round(CH * DPR);
+  const nw = Math.round(CW * DPR),
+    nh = Math.round(CH * DPR);
+  if (c.width !== nw) c.width = nw;
+  if (c.height !== nh) c.height = nh;
+  if (!CW || !CH) return;
   draw();
 }
 
 function paint() {
   raf = 0;
+  if (!CW || !CH) return;
   g.setTransform(DPR, 0, 0, DPR, 0, 0);
   dm = (src != "osm" && src != "none") || (src == "none" && dark);
   const S = SC(),

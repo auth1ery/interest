@@ -109,14 +109,27 @@ function networkFirst(req, key, ms) {
   });
 }
 
+let trimming = false;
+
 async function trimTiles(cache) {
-  const keys = await cache.keys();
-  for (let i = 0; i < keys.length - MAX_TILES; i++) await cache.delete(keys[i]);
+  if (trimming) return;
+  trimming = true;
+  try {
+    const keys = await cache.keys();
+    for (let i = 0; i < keys.length - MAX_TILES; i++)
+      await cache.delete(keys[i]);
+  } finally {
+    trimming = false;
+  }
 }
 
 async function tile(req) {
   const cache = await caches.open(TILES);
   const hit = await cache.match(req);
+  if (hit) {
+    const dt = Date.parse(hit.headers.get("date") || "");
+    if (!dt || Date.now() - dt < 86400000) return hit;
+  }
   const net = fetch(req)
     .then((res) => {
       // only keep real, readable tiles: opaque responses cost a lot of quota!!
