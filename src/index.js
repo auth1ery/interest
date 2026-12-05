@@ -93,7 +93,7 @@ export default {
       "script-src 'self'",
       "style-src 'self'",
       "img-src 'self' https: data:",
-      `connect-src 'self' ${new URL(api).origin} ${new URL(web).origin} https://nominatim.openstreetmap.org https://taginfo.openstreetmap.org https://api.rollbar.com`,
+      `connect-src 'self' ${new URL(api).origin} ${new URL(web).origin} https://nominatim.openstreetmap.org https://taginfo.openstreetmap.org https://api.rollbar.com https://osmlab.github.io`,
       "manifest-src 'self'",
       "worker-src 'self'",
       "base-uri 'none'",

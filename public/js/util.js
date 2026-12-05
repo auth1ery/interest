@@ -92,6 +92,54 @@ const copyText = async (s) => {
   }
 };
 
+function askNum(label, key, def) {
+  return new Promise((res) => {
+    const old = $("ask");
+    if (old) old.remove();
+    const last = localStorage.getItem("ak:" + key),
+      inp = el("input", {
+        size: 8,
+        value: last != null ? last : def,
+        inputMode: "decimal",
+      }),
+      done = (v) => {
+        box.remove();
+        res(v);
+      },
+      go = () => {
+        const n = parseFloat(inp.value);
+        if (!isFinite(n)) {
+          done(null);
+          return;
+        }
+        try {
+          localStorage.setItem("ak:" + key, inp.value);
+        } catch (e) {}
+        done(n);
+      },
+      box = el(
+        "div",
+        { id: "ask" },
+        label + " ",
+        inp,
+        el("button", { textContent: "ok", onclick: go }),
+        el("button", { textContent: "cancel", onclick: () => done(null) }),
+      );
+    inp.onkeydown = (e) => {
+      if (e.key == "Enter") {
+        e.preventDefault();
+        go();
+      } else if (e.key == "Escape") {
+        e.preventDefault();
+        done(null);
+      }
+    };
+    document.body.append(box);
+    inp.focus();
+    inp.select();
+  });
+}
+
 // "2025-06-01 12:00 utc"
 const stamp = (iso) =>
   isFinite(Date.parse(iso))

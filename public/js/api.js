@@ -18,6 +18,15 @@
 
 // api.js - osm api: calls, merge, loading, refresh, hash
 
+let zsBase = "";
+
+function zsShow() {
+  const n = jq.length + act;
+  $("zs").textContent = [zsBase, n ? "loading " + n : ""]
+    .filter(Boolean)
+    .join(", ");
+}
+
 function changed(keep) {
   if (batching) return;
   P.c = P.m = P.d = 0;
@@ -29,6 +38,7 @@ function changed(keep) {
     });
   rebuildRel();
   const n = P.c + P.m + P.d;
+  document.title = (n ? "(" + n + ") " : "") + "interest";
   document.querySelectorAll("[data-a=save]").forEach((b) => {
     b.textContent = "save (" + n + ")";
     b.disabled = !n;
@@ -45,6 +55,77 @@ function changed(keep) {
   else rsel();
   draw();
   saveDraft();
+}
+
+function pump() {
+  if (typeof navigator !== "undefined" && !navigator.onLine) return;
+  while (act < 3 && jq.length && Date.now() >= hold) {
+    const j = jq.shift();
+    act++;
+    j.run()
+      .then(() => {
+        failCount = 0;
+      })
+      .catch((x) => {
+        done.delete(j.key);
+        failCount++;
+        const wait = Math.min(
+            60000,
+            4000 * Math.pow(2, Math.min(failCount - 1, 4)),
+          ),
+          on = typeof navigator === "undefined" || navigator.onLine;
+        hold = Date.now() + wait;
+        msg("load failed: " + x.message, true);
+        if (on && failCount <= 4) {
+          clearTimeout(retryT);
+          retryT = setTimeout(refresh, wait + 100);
+        } else if (on)
+          toast("could not load map data", 15000, {
+            label: "retry",
+            fn: () => {
+              failCount = 0;
+              hold = 0;
+              refresh();
+            },
+          });
+      })
+      .finally(() => {
+        act--;
+        zsShow();
+        pump();
+      });
+  }
+  zsShow();
+}
+
+function doRefresh() {
+  clearTimeout(retryT);
+  retryT = 0;
+  jq.forEach((j) => done.delete(j.key));
+  jq.length = 0;
+  hashSync();
+  if (dcount > 60 || nodes.size > 20000 || ways.size > 4000) {
+    pruneData();
+    if (!pending() && nodes.size > 60000) wipe();
+  }
+  const m = [];
+  if (L.d) {
+    if (V.z < 16) m.push("zoom in to load data");
+    else {
+      const cl = cells(16, 20);
+      if (!cl) m.push("zoom in more to load data");
+      else cl.forEach(([x, y]) => enq(dataJob(16, x, y)));
+    }
+  }
+  if (L.t) {
+    const z = V.z >= 16 ? 16 : 14,
+      cl = V.z >= 13 ? cells(z, 12) : null;
+    if (!cl) m.push("zoom in to load traces");
+    else cl.forEach(([x, y]) => enq(trkJob(z, x, y)));
+  }
+  if (L.n && V.z >= 12) loadNotes();
+  zsBase = m.join(", ");
+  zsShow();
 }
 
 const pending = () => P.c + P.m + P.d > 0;
@@ -177,36 +258,6 @@ function enq(j) {
 let retryT = 0,
   failCount = 0;
 
-function pump() {
-  if (typeof navigator !== "undefined" && !navigator.onLine) return;
-  while (act < 3 && jq.length && Date.now() >= hold) {
-    const j = jq.shift();
-    act++;
-    j.run()
-      .then(() => {
-        failCount = 0;
-      })
-      .catch((x) => {
-        done.delete(j.key);
-        failCount++;
-        const wait = Math.min(60000, 4000 * Math.pow(2, Math.min(failCount - 1, 4)));
-        hold = Date.now() + wait;
-        msg("load failed: " + x.message, failCount > 2);
-        if (
-          (typeof navigator === "undefined" || navigator.onLine) &&
-          failCount <= 4
-        ) {
-          clearTimeout(retryT);
-          retryT = setTimeout(refresh, wait + 100);
-        }
-      })
-      .finally(() => {
-        act--;
-        pump();
-      });
-  }
-}
-
 function cells(z, cap) {
   const n = 1 << z,
     S = SC();
@@ -249,35 +300,7 @@ function hashSync() {
   history.replaceState(history.state, "", h + id);
   localStorage.setItem("v", h);
 }
-
-function doRefresh() {
-  clearTimeout(retryT);
-  retryT = 0;
-  jq.forEach((j) => done.delete(j.key));
-  jq.length = 0;
-  hashSync();
-  if (dcount > 60 || nodes.size > 20000 || ways.size > 4000) {
-    if (!pending()) wipe();
-    else pruneData();
-  }
-  const m = [];
-  if (L.d) {
-    if (V.z < 16) m.push("zoom in to load data");
-    else {
-      const cl = cells(16, 20);
-      if (!cl) m.push("zoom in more to load data");
-      else cl.forEach(([x, y]) => enq(dataJob(16, x, y)));
-    }
-  }
-  if (L.t) {
-    const z = V.z >= 16 ? 16 : 14,
-      cl = V.z >= 13 ? cells(z, 12) : null;
-    if (!cl) m.push("zoom in to load traces");
-    else cl.forEach(([x, y]) => enq(trkJob(z, x, y)));
-  }
-  if (L.n && V.z >= 12) loadNotes();
-  $("zs").textContent = m.join(", ");
-}
+0;
 
 const HR =
   /^#(\d+(?:\.\d+)?)\/(-?\d+(?:\.\d+)?)\/(-?\d+(?:\.\d+)?)(?:&id=([nwr])(\d+))?$/;
@@ -360,7 +383,10 @@ function pruneData() {
       for (const m of r.m) {
         if (m.type == "node") {
           const n = nodes.get(m.ref);
-          if (n && (n.st || (n.x >= kx0 && n.x <= kx1 && n.y >= ky0 && n.y <= ky1))) {
+          if (
+            n &&
+            (n.st || (n.x >= kx0 && n.x <= kx1 && n.y >= ky0 && n.y <= ky1))
+          ) {
             keep = true;
             break;
           }
@@ -369,7 +395,10 @@ function pruneData() {
           if (w && w.st != 3) {
             wbb(w);
             const b = w.b;
-            if (w.st || (b[2] >= kx0 && b[0] <= kx1 && b[3] >= ky0 && b[1] <= ky1)) {
+            if (
+              w.st ||
+              (b[2] >= kx0 && b[0] <= kx1 && b[3] >= ky0 && b[1] <= ky1)
+            ) {
               keep = true;
               break;
             }

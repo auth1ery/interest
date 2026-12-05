@@ -109,6 +109,15 @@ function palCmds() {
   add("imagery: reload tiles", "", tilesRetry);
   add("gpx: load file", "", () => $("gf").click());
   add("gpx: clear all", "", () => $("gc").click());
+  add("find in loaded data", "", () => openPane("fd"));
+  add("copy geometry", "", copyGeom);
+  add("paste geometry at cursor", "", pasteGeom);
+  add("paste tags (only missing)", "", () => pasteTags(1));
+  add("export changes as .osc", "", exportOsc);
+  add("import .osc file", "", pickOsc);
+  add("imagery: browse catalogue", "", () => openPane("bg"));
+  add("toggle closed notes", "", () => $("lc").click());
+  add("toggle sharp tiles (hi-dpi)", "", () => $("rt").click());
   Object.keys(SRC).forEach((k) =>
     add("imagery: " + SRC[k].n, "", () => {
       src = k;
@@ -146,6 +155,18 @@ function palRender() {
         w: 0,
         f: () => jump(+m[1], +m[2], Math.max(V.z, 17)),
       });
+    const o = q.match(
+      /^(?:https?:\/\/(?:www\.)?openstreetmap\.org\/)?(node|way|relation|n|w|r)\/?\s*(\d+)/i,
+    );
+    if (o) {
+      const ty = { n: "node", w: "way", r: "relation" }[o[1][0].toLowerCase()];
+      items.unshift({
+        n: "go to " + ty + " " + o[2],
+        h: "",
+        w: 0,
+        f: () => goObj(ty, +o[2], el("div"), true),
+      });
+    }
   } else items.sort((a, b) => b.w - a.w || ri(a) - ri(b));
   PAL.items = items.slice(0, 14);
   PAL.i = 0;

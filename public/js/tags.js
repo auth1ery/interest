@@ -350,6 +350,7 @@ function rpick(d, o) {
       placeholder: "search presets: cafe, bench, path...",
     }),
     list = el("div");
+  let pi = 0;
   const row = (p, cat) =>
     el(
       "div",
@@ -364,7 +365,18 @@ function rpick(d, o) {
         textContent: (cat ? p.c.toLowerCase() + " - " : "") + p.tg,
       }),
     );
-  const paint = () => {
+  const vis = () =>
+    [...list.querySelectorAll("button")].filter((b) => b.offsetParent !== null);
+  const mark = () => {
+    const bs = vis();
+    pi = Math.max(0, Math.min(pi, bs.length - 1));
+    list.querySelectorAll("button.on").forEach((b) => b.classList.remove("on"));
+    if (bs[pi]) {
+      bs[pi].classList.add("on");
+      bs[pi].scrollIntoView({ block: "nearest" });
+    }
+  };
+  const fill = () => {
     list.textContent = "";
     const terms = q.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
     if (terms.length) {
@@ -404,10 +416,24 @@ function rpick(d, o) {
         );
     }
   };
+  const paint = () => {
+    fill();
+    pi = 0;
+    mark();
+  };
   q.oninput = paint;
   q.onkeydown = (e) => {
-    if (e.key == "Enter") {
-      const b = list.querySelector("button");
+    if (e.key == "ArrowDown") {
+      e.preventDefault();
+      pi++;
+      mark();
+    } else if (e.key == "ArrowUp") {
+      e.preventDefault();
+      pi--;
+      mark();
+    } else if (e.key == "Enter") {
+      e.preventDefault();
+      const b = vis()[pi];
       if (b) b.click();
     }
   };

@@ -410,7 +410,7 @@ function pane(n) {
   $("pane").classList.toggle("wide", n == "sc");
   if (n) uiPush();
   else if (!sheetOn) uiPop();
-  for (const s of ["bg", "dt", "st", "hl", "sr", "vl", "sc"])
+  for (const s of ["bg", "dt", "st", "hl", "sr", "vl", "sc", "fd"])
     $("p" + s).hidden = s != n;
   if (n == "sr") {
     const i = $("psr").querySelector("input");
@@ -418,7 +418,26 @@ function pane(n) {
   }
   if (n == "vl") rvl();
   if (n == "sc") rscript();
+  if (n == "fd") rfind();
 }
+
+async function gpxFiles(fl) {
+  const dat = $("gd").checked ? CRSUI.sel().d : "";
+  for (const f of fl) {
+    if (/\.osc$/i.test(f.name)) importOsc(await f.text());
+    else if (/\.(gpx|xml)$/i.test(f.name)) {
+      const s = await f.text();
+      if (/<osmChange/i.test(s.slice(0, 2000))) importOsc(s);
+      else addLines(gpx(s, dat), f.name);
+    }
+  }
+}
+
+if ("launchQueue" in window)
+  launchQueue.setConsumer(async (p) => {
+    if (!p.files || !p.files.length) return;
+    gpxFiles(await Promise.all(p.files.map((h) => h.getFile())));
+  });
 
 const openPane = (n) => {
   if (pcur != n) pane(n);

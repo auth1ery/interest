@@ -223,6 +223,9 @@
   #pall div {
     padding: 0.7em 0.5em;
   }
+  #ask {
+    bottom: calc(6.5em + env(safe-area-inset-bottom));
+  }
 }
 
 /* give the top line a little air */

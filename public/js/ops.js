@@ -24,22 +24,24 @@ const xfIds = () =>
       ? new Set(selo().n)
       : new Set();
 
-function xform(mode) {
-  const ids = xfIds();
-  if (ids.size < 2) {
+async function xform(mode) {
+  if (xfIds().size < 2) {
     msg("select a way or several objects");
     return;
   }
   if (!need()) return;
-  const v = prompt(
-      mode == "rot"
-        ? "rotate by degrees, positive is clockwise"
-        : "scale by percent, 100 is unchanged",
-      mode == "rot" ? "15" : "110",
-    ),
-    k = parseFloat(v);
-  if (!isFinite(k) || (mode == "scale" && k <= 0)) return;
-  const ns = [...ids].map((i) => nodes.get(i)).filter((n) => n && n.st != 3);
+  const k = await askNum(
+    mode == "rot"
+      ? "rotate degrees, positive is clockwise"
+      : "scale percent, 100 is unchanged",
+    mode,
+    mode == "rot" ? 15 : 110,
+  );
+  if (k === null || (mode == "scale" && k <= 0)) return;
+  const ns = [...xfIds()]
+    .map((i) => nodes.get(i))
+    .filter((n) => n && n.st != 3);
+  if (ns.length < 2) return;
   let x0 = 9,
     y0 = 9,
     x1 = -9,
@@ -67,6 +69,261 @@ function xform(mode) {
   }
   BV++;
   changed();
+}
+
+function reflect(mode) {
+  if (xfIds().size < 2) {
+    msg("select a way or several objects");
+    return;
+  }
+  if (!need()) return;
+  const ns = [...xfIds()]
+    .map((i) => nodes.get(i))
+    .filter((n) => n && n.st != 3);
+  if (ns.length < 2) return;
+  let cx = 0,
+    cy = 0;
+  ns.forEach((n) => {
+    cx += n.x;
+    cy += n.y;
+  });
+  cx /= ns.length;
+  cy /= ns.length;
+  let sxx = 0,
+    syy = 0,
+    sxy = 0;
+  ns.forEach((n) => {
+    const dx = n.x - cx,
+      dy = n.y - cy;
+    sxx += dx * dx;
+    syy += dy * dy;
+    sxy += dx * dy;
+  });
+  let a = 0.5 * Math.atan2(2 * sxy, sxx - syy);
+  if (mode == "short") a += Math.PI / 2;
+  const c2 = Math.cos(2 * a),
+    s2 = Math.sin(2 * a);
+  snap(ns.map((n) => ["n", n.id]));
+  for (const n of ns) {
+    const dx = n.x - cx,
+      dy = n.y - cy;
+    n.x = cx + dx * c2 + dy * s2;
+    n.y = cy + dx * s2 - dy * c2;
+    setLL(n);
+    touch(n);
+  }
+  BV++;
+  changed();
+}
+
+async function offsetWay() {
+  const w = selo();
+  if (!w || sel.t != "w" || !need()) return;
+  const ns = w.n.map((i) => nodes.get(i));
+  if (ns.some((n) => !n)) {
+    msg("load the whole way first");
+    return;
+  }
+  const m = await askNum(
+    "offset meters, negative for the other side",
+    "offset",
+    5,
+  );
+  if (m === null || !m) return;
+  const closed = w.n[0] == w.n[w.n.length - 1],
+    pts = (closed ? ns.slice(0, -1) : ns).map((n) => [n.x, n.y]),
+    N = pts.length;
+  if (N < 2) return;
+  const d = m / (40075016.686 * Math.cos((ns[0].lat * Math.PI) / 180)),
+    nrm = (a, b) => {
+      const dx = b[0] - a[0],
+        dy = b[1] - a[1],
+        l = Math.hypot(dx, dy) || 1;
+      return [dy / l, -dx / l];
+    },
+    out = pts.map((p, i) => {
+      const n1 = closed || i > 0 ? nrm(pts[(i + N - 1) % N], p) : null,
+        n2 = closed || i < N - 1 ? nrm(p, pts[(i + 1) % N]) : null;
+      if (!n1) return [p[0] + n2[0] * d, p[1] + n2[1] * d];
+      if (!n2) return [p[0] + n1[0] * d, p[1] + n1[1] * d];
+      const k = d / Math.max(1 + n1[0] * n2[0] + n1[1] * n2[1], 0.25);
+      return [p[0] + (n1[0] + n2[0]) * k, p[1] + (n1[1] + n2[1]) * k];
+    }),
+    wid = nid--,
+    ids = out.map(() => nid--);
+  snap([["w", wid], ...ids.map((i) => ["n", i])]);
+  out.forEach((p, i) => nodes.set(ids[i], mk(p[0], p[1], ids[i])));
+  ways.set(wid, {
+    id: wid,
+    v: 0,
+    n: closed ? [...ids, ids[0]] : ids,
+    t: Object.assign({}, w.t),
+    st: 2,
+  });
+  BV++;
+  changed();
+  select("w", wid);
+}
+
+function pasteTags(onlyMissing) {
+  if (!clip || !need()) return;
+  const one = sel && sel.t != "o" ? selo() : null,
+    list =
+      MS.size > 1
+        ? [...MS].map((k) => [k[0], store(k[0]).get(+k.slice(1))])
+        : one
+          ? [[sel.t, one]]
+          : [];
+  const ts = list.filter(([, o]) => o && o.st != 3);
+  if (!ts.length) return;
+  snap(ts.map(([k, o]) => [k, o.id]));
+  for (const [, o] of ts) {
+    const add = onlyMissing
+      ? Object.fromEntries(Object.entries(clip).filter(([k]) => !(k in o.t)))
+      : clip;
+    o.t = Object.assign({}, o.t, add);
+    touch(o);
+  }
+  changed();
+}
+
+let gclip = null;
+
+function copyGeom() {
+  const items =
+      MS.size > 1
+        ? [...MS].map((k) => [k[0], +k.slice(1)])
+        : sel && sel.t != "o"
+          ? [[sel.t, sel.id]]
+          : [],
+    ws = [],
+    ids = new Set();
+  for (const [k, id] of items) {
+    if (k == "w") {
+      const w = ways.get(id);
+      if (!w || w.st == 3 || w.n.some((i) => !nodes.has(i))) continue;
+      ws.push(w);
+      w.n.forEach((i) => ids.add(i));
+    } else if (k == "n") ids.add(id);
+  }
+  const ns = [...ids].map((i) => nodes.get(i)).filter((n) => n && n.st != 3);
+  if (!ns.length) {
+    msg("nothing to copy");
+    return;
+  }
+  const idx = new Map(ns.map((n, i) => [n.id, i]));
+  let x0 = 9,
+    y0 = 9,
+    x1 = -9,
+    y1 = -9;
+  for (const n of ns) {
+    x0 = Math.min(x0, n.x);
+    x1 = Math.max(x1, n.x);
+    y0 = Math.min(y0, n.y);
+    y1 = Math.max(y1, n.y);
+  }
+  const cx = (x0 + x1) / 2,
+    cy = (y0 + y1) / 2;
+  gclip = {
+    nodes: ns.map((n) => ({
+      dx: n.x - cx,
+      dy: n.y - cy,
+      t: Object.assign({}, n.t),
+    })),
+    ways: ws
+      .filter((w) => w.n.every((i) => idx.has(i)))
+      .map((w) => ({
+        n: w.n.map((i) => idx.get(i)),
+        t: Object.assign({}, w.t),
+      })),
+  };
+  msg(
+    "copied " + gclip.nodes.length + " nodes, " + gclip.ways.length + " ways",
+  );
+}
+
+function pasteGeom() {
+  if (!gclip) {
+    msg("copy geometry first");
+    return;
+  }
+  if (!need()) return;
+  const p = mouse && !MOB() ? s2u(mouse.x, mouse.y) : s2u(CW / 2, CH / 2),
+    ids = gclip.nodes.map(() => nid--),
+    wids = gclip.ways.map(() => nid--);
+  snap([...ids.map((i) => ["n", i]), ...wids.map((i) => ["w", i])]);
+  gclip.nodes.forEach((n, i) => {
+    const o = mk(p[0] + n.dx, p[1] + n.dy, ids[i]);
+    o.t = Object.assign({}, n.t);
+    nodes.set(ids[i], o);
+  });
+  gclip.ways.forEach((w, i) =>
+    ways.set(wids[i], {
+      id: wids[i],
+      v: 0,
+      n: w.n.map((k) => ids[k]),
+      t: Object.assign({}, w.t),
+      st: 2,
+    }),
+  );
+  BV++;
+  changed();
+  if (wids.length) select("w", wids[0]);
+  else select("n", ids[0]);
+}
+
+function ops() {
+  const o = selo(),
+    r = [];
+  if (!o || sel.t == "o") return r;
+  if (sel.t == "r") {
+    r.push(["zoom to", zoomSel], ["copy tags", copyTags]);
+    if (clip)
+      r.push(
+        ["paste tags", pasteTags],
+        ["paste missing tags", () => pasteTags(1)],
+      );
+    r.push(["delete relation", del]);
+    return r;
+  }
+  if (sel.t == "n") {
+    const ws = inWaysList(o.id);
+    if (endWay(o)) r.push(["continue line", cont]);
+    if (
+      ws.some((w) => {
+        const i = w.n.indexOf(o.id);
+        return i > 0 && i < w.n.length - 1 && w.n[0] != w.n[w.n.length - 1];
+      })
+    )
+      r.push(["split", split]);
+    if (ws.length > 1) r.push(["disconnect", disconnect]);
+    if (ws.length && has(o.t)) r.push(["extract", extract]);
+  } else {
+    const closed = o.n[0] == o.n[o.n.length - 1];
+    r.push(["reverse", reverse]);
+    if (joinCand(o)) r.push(["join", join]);
+    if (!closed && o.n.length > 2) r.push(["straighten", straighten]);
+    if (closed && new Set(o.n).size >= 3) r.push(["circularize", circularize]);
+    if (closed && new Set(o.n).size >= 4) r.push(["square", square]);
+    r.push(
+      ["align in line", () => alignLine(new Set(o.n))],
+      ["rotate", () => xform("rot")],
+      ["scale", () => xform("scale")],
+      ["flip along long axis", () => reflect("long")],
+      ["flip along short axis", () => reflect("short")],
+      ["offset", offsetWay],
+    );
+  }
+  r.push(["move", startMove], ["copy tags", copyTags]);
+  if (clip)
+    r.push(
+      ["paste tags", pasteTags],
+      ["paste missing tags", () => pasteTags(1)],
+    );
+  r.push(["copy geometry", copyGeom]);
+  if (gclip) r.push(["paste geometry here", pasteGeom]);
+  r.push(["delete", del]);
+  return r;
 }
 
 function alignLine(ids) {
@@ -124,95 +381,6 @@ function extract() {
   select("n", c2.id);
 }
 
-function offsetWay() {
-  const w = selo();
-  if (!w || sel.t != "w" || !need()) return;
-  const ns = w.n.map((i) => nodes.get(i));
-  if (ns.some((n) => !n)) {
-    msg("load the whole way first");
-    return;
-  }
-  const m = parseFloat(
-    prompt("offset in meters, negative for the other side", "5"),
-  );
-  if (!isFinite(m) || !m) return;
-  const closed = w.n[0] == w.n[w.n.length - 1],
-    pts = (closed ? ns.slice(0, -1) : ns).map((n) => [n.x, n.y]),
-    N = pts.length;
-  if (N < 2) return;
-  const d = m / (40075016.686 * Math.cos((ns[0].lat * Math.PI) / 180)),
-    nrm = (a, b) => {
-      const dx = b[0] - a[0],
-        dy = b[1] - a[1],
-        l = Math.hypot(dx, dy) || 1;
-      return [dy / l, -dx / l];
-    },
-    out = pts.map((p, i) => {
-      const n1 = closed || i > 0 ? nrm(pts[(i + N - 1) % N], p) : null,
-        n2 = closed || i < N - 1 ? nrm(p, pts[(i + 1) % N]) : null;
-      if (!n1) return [p[0] + n2[0] * d, p[1] + n2[1] * d];
-      if (!n2) return [p[0] + n1[0] * d, p[1] + n1[1] * d];
-      const k = d / Math.max(1 + n1[0] * n2[0] + n1[1] * n2[1], 0.25);
-      return [p[0] + (n1[0] + n2[0]) * k, p[1] + (n1[1] + n2[1]) * k];
-    }),
-    wid = nid--,
-    ids = out.map(() => nid--);
-  snap([["w", wid], ...ids.map((i) => ["n", i])]);
-  out.forEach((p, i) => nodes.set(ids[i], mk(p[0], p[1], ids[i])));
-  ways.set(wid, {
-    id: wid,
-    v: 0,
-    n: closed ? [...ids, ids[0]] : ids,
-    t: Object.assign({}, w.t),
-    st: 2,
-  });
-  BV++;
-  changed();
-  select("w", wid);
-}
-
-function ops() {
-  const o = selo(),
-    r = [];
-  if (!o || sel.t == "o") return r;
-  if (sel.t == "r") {
-    r.push(["zoom to", zoomSel], ["copy tags", copyTags]);
-    if (clip) r.push(["paste tags", pasteTags]);
-    r.push(["delete relation", del]);
-    return r;
-  }
-  if (sel.t == "n") {
-    const ws = inWaysList(o.id);
-    if (endWay(o)) r.push(["continue line", cont]);
-    if (
-      ws.some((w) => {
-        const i = w.n.indexOf(o.id);
-        return i > 0 && i < w.n.length - 1 && w.n[0] != w.n[w.n.length - 1];
-      })
-    )
-      r.push(["split", split]);
-    if (ws.length > 1) r.push(["disconnect", disconnect]);
-    if (ws.length && has(o.t)) r.push(["extract", extract]);
-  } else {
-    const closed = o.n[0] == o.n[o.n.length - 1];
-    r.push(["reverse", reverse]);
-    if (joinCand(o)) r.push(["join", join]);
-    if (!closed && o.n.length > 2) r.push(["straighten", straighten]);
-    if (closed && new Set(o.n).size >= 3) r.push(["circularize", circularize]);
-    if (closed && new Set(o.n).size >= 4) r.push(["square", square]);
-    r.push(
-      ["align in line", () => alignLine(new Set(o.n))],
-      ["rotate", () => xform("rot")],
-      ["scale", () => xform("scale")],
-      ["offset", offsetWay],
-    );
-  }
-  r.push(["move", startMove], ["copy tags", copyTags]);
-  if (clip) r.push(["paste tags", pasteTags]);
-  r.push(["delete", del]);
-  return r;
-}
-
 const setLL = (n) => {
   n.lat = +LAT(n.y).toFixed(7);
   n.lon = +LON(n.x).toFixed(7);
@@ -236,15 +404,6 @@ function copyTags() {
   clip = Object.assign({}, o.t);
   msg("copied " + Object.keys(clip).length + " tags");
   rab();
-}
-
-function pasteTags() {
-  const o = selo();
-  if (!o || !clip || sel.t == "o" || !need()) return;
-  snap([[sel.t, o.id]]);
-  o.t = Object.assign({}, o.t, clip);
-  touch(o);
-  changed();
 }
 
 function revTags(t) {

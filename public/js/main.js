@@ -224,15 +224,15 @@ addEventListener("keydown", (e) => {
     } else if (k == "c" && sel && !String(getSelection())) {
       e.preventDefault();
       copyTags();
-    } else if (k == "v" && sel && clip) {
+    } else if (k == "v" && (sel || MS.size > 1) && clip) {
       e.preventDefault();
-      pasteTags();
+      pasteTags(e.shiftKey);
     }
     return;
   }
   if (e.altKey && k.startsWith("Arrow")) {
     e.preventDefault();
-    const st = e.shiftKey ? 2 : 0.5;
+    const st = (e.shiftKey ? 360 : 120) / SC();
     nudge(
       k == "ArrowRight" ? st : k == "ArrowLeft" ? -st : 0,
       k == "ArrowUp" ? st : k == "ArrowDown" ? -st : 0,

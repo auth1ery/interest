@@ -106,6 +106,9 @@ function osc(id) {
 }
 
 function check() {
+  const n = P.c + P.m + P.d;
+  if (n > 10000)
+    return "too many changes for one changeset (" + n + " of 10000)";
   const used = new Set();
   ways.forEach((w) => {
     if (w.st != 3) w.n.forEach((i) => used.add(i));
@@ -126,6 +129,238 @@ function check() {
     if (r.st == 2 && !r.t.type)
       return "new relation " + r.id + " needs a type tag";
   return "";
+}
+
+function suggestComment() {
+  const g = new Map();
+  for (const m of [nodes, ways, rels])
+    m.forEach((o) => {
+      if (!o.st || !has(o.t)) return;
+      const p = presetOf(o),
+        k =
+          (o.st == 2 ? "add" : o.st == 1 ? "update" : "delete") +
+          " " +
+          (p ? p.l.toLowerCase() : "feature");
+      g.set(k, (g.get(k) || 0) + 1);
+    });
+  if (!g.size) return "update map geometry";
+  const parts = [...g]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3)
+    .map(([k, n]) => {
+      const [a, ...r] = k.split(" ");
+      return a + " " + n + " " + r.join(" ") + (n > 1 ? "s" : "");
+    });
+  const s = parts.join(", ") + (g.size > 3 ? " and more" : "");
+  return (s[0].toUpperCase() + s.slice(1)).slice(0, 255);
+}
+
+function exportOsc() {
+  if (!pending()) {
+    msg("no changes to export");
+    return;
+  }
+  const b = new Blob(['<?xml version="1.0" encoding="UTF-8"?>' + osc(0)], {
+      type: "application/xml",
+    }),
+    a = el("a", {
+      href: URL.createObjectURL(b),
+      download:
+        "interest-" +
+        new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-") +
+        ".osc",
+    });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+
+function importOsc(s) {
+  if (pending()) {
+    msg("save or discard your changes first");
+    return;
+  }
+  const d = new DOMParser().parseFromString(s, "text/xml");
+  if (
+    d.getElementsByTagName("parsererror").length ||
+    !d.getElementsByTagName("osmChange").length
+  ) {
+    msg("not a valid osc file");
+    return;
+  }
+  const tg = (e) => {
+    const t = {};
+    for (const k of e.children)
+      if (k.tagName == "tag") t[k.getAttribute("k")] = k.getAttribute("v");
+    return t;
+  };
+  let x0 = 9,
+    y0 = 9,
+    x1 = -9,
+    y1 = -9,
+    low = nid,
+    cnt = 0;
+  for (const sec of d.documentElement.children) {
+    const st =
+      sec.tagName == "create"
+        ? 2
+        : sec.tagName == "modify"
+          ? 1
+          : sec.tagName == "delete"
+            ? 3
+            : 0;
+    if (!st) continue;
+    for (const e of sec.children) {
+      const id = +e.getAttribute("id"),
+        v = +e.getAttribute("version") || 0,
+        t = tg(e),
+        ty = e.tagName;
+      if (id < 0) low = Math.min(low, id - 1);
+      if (ty == "node") {
+        const lat = +e.getAttribute("lat"),
+          lon = +e.getAttribute("lon"),
+          x = X(lon),
+          y = Y(lat);
+        nodes.set(id, { id, lat, lon, x, y, v, t, st });
+        x0 = Math.min(x0, x);
+        x1 = Math.max(x1, x);
+        y0 = Math.min(y0, y);
+        y1 = Math.max(y1, y);
+      } else if (ty == "way") {
+        ways.set(id, {
+          id,
+          v,
+          n: [...e.children]
+            .filter((k) => k.tagName == "nd")
+            .map((k) => +k.getAttribute("ref")),
+          t,
+          st,
+        });
+      } else if (ty == "relation") {
+        rels.set(id, {
+          id,
+          v,
+          t,
+          m: [...e.children]
+            .filter((k) => k.tagName == "member")
+            .map((k) => ({
+              type: k.getAttribute("type"),
+              ref: +k.getAttribute("ref"),
+              role: k.getAttribute("role") || "",
+            })),
+          st,
+        });
+      } else continue;
+      cnt++;
+    }
+  }
+  nid = Math.min(nid, low);
+  BV++;
+  RV++;
+  changed();
+  if (x1 >= x0) {
+    if (x1 - x0 < 1e-6) {
+      x0 -= 1e-5;
+      x1 += 1e-5;
+    }
+    if (y1 - y0 < 1e-6) {
+      y0 -= 1e-5;
+      y1 += 1e-5;
+    }
+    fit(x0, y0, x1, y1);
+  }
+  msg("imported " + cnt + " objects from osc");
+}
+
+function pickOsc() {
+  const i = el("input", {
+    type: "file",
+    accept: ".osc,.xml",
+    onchange: async () => {
+      const f = i.files[0];
+      if (f) importOsc(await f.text());
+    },
+  });
+  i.click();
+}
+
+const draftBC =
+    typeof BroadcastChannel != "undefined"
+      ? new BroadcastChannel("interest-draft")
+      : null,
+  tabId = Math.random().toString(36).slice(2);
+
+if (draftBC)
+  draftBC.onmessage = (e) => {
+    if (e.data && e.data.t != tabId && pending())
+      toast(
+        "another tab is editing too, drafts will overwrite each other",
+        10000,
+      );
+  };
+
+async function saveDraftNow() {
+  clearTimeout(draftT);
+  draftT = 0;
+  draftDirty = 0;
+  if (!draftLoaded) return;
+  const ds = $("ds");
+  if (!pending()) {
+    try {
+      localStorage.removeItem("dr");
+    } catch (e) {}
+    try {
+      await KV.del("dr");
+    } catch (e) {}
+    if (ds) ds.textContent = "";
+    return;
+  }
+  const need2 = new Set(),
+    W = [],
+    N = [],
+    R = [];
+  ways.forEach((w) => {
+    if (w.st) {
+      W.push(slim(w));
+      w.n.forEach((i) => need2.add(i));
+    }
+  });
+  nodes.forEach((n) => {
+    if (n.st || need2.has(n.id)) N.push(slim(n));
+  });
+  rels.forEach((r) => {
+    if (r.st) R.push(slim(r));
+  });
+  let s;
+  try {
+    s = JSON.stringify({ n: N, w: W, q: R, r: [...rel], nid });
+  } catch (e) {
+    return;
+  }
+  const ok = () => {
+    draftWarn = 0;
+    if (ds) ds.textContent = "draft saved";
+    if (draftBC) draftBC.postMessage({ t: tabId });
+  };
+  try {
+    await KV.set("dr", s);
+    try {
+      localStorage.removeItem("dr");
+    } catch (e) {}
+    ok();
+    return;
+  } catch (e) {}
+  try {
+    localStorage.setItem("dr", s);
+    ok();
+  } catch (e) {
+    if (ds) ds.textContent = "draft not saved";
+    if (!draftWarn) {
+      draftWarn = 1;
+      toast("could not save your draft, upload soon", 8000);
+    }
+  }
 }
 
 const cmHist = () => {
@@ -217,61 +452,6 @@ let draftT = 0,
   draftDirty = 0,
   draftLoaded = 0,
   draftWarn = 0;
-
-async function saveDraftNow() {
-  clearTimeout(draftT);
-  draftT = 0;
-  draftDirty = 0;
-  if (!draftLoaded) return;
-  if (!pending()) {
-    try {
-      localStorage.removeItem("dr");
-    } catch (e) {}
-    try {
-      await KV.del("dr");
-    } catch (e) {}
-    return;
-  }
-  const need2 = new Set(),
-    W = [],
-    N = [],
-    R = [];
-  ways.forEach((w) => {
-    if (w.st) {
-      W.push(slim(w));
-      w.n.forEach((i) => need2.add(i));
-    }
-  });
-  nodes.forEach((n) => {
-    if (n.st || need2.has(n.id)) N.push(slim(n));
-  });
-  rels.forEach((r) => {
-    if (r.st) R.push(slim(r));
-  });
-  let s;
-  try {
-    s = JSON.stringify({ n: N, w: W, q: R, r: [...rel], nid });
-  } catch (e) {
-    return;
-  }
-  try {
-    await KV.set("dr", s);
-    draftWarn = 0;
-    try {
-      localStorage.removeItem("dr");
-    } catch (e) {}
-    return;
-  } catch (e) {}
-  try {
-    localStorage.setItem("dr", s);
-    draftWarn = 0;
-  } catch (e) {
-    if (!draftWarn) {
-      draftWarn = 1;
-      toast("could not save your draft, upload soon", 8000);
-    }
-  }
-}
 
 function reset() {
   nodes.clear();

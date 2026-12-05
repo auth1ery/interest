@@ -76,20 +76,24 @@ function rsel() {
         ? o.lat + "," + o.lon
         : sel.t == "w"
           ? "(" + o.n.length + " nodes, " + meas(o) + ")"
-          : "(" + o.m.length + " members)";
+          : "(" + o.m.length + " members)",
+    lk = (u, t) =>
+      el("a", { href: u, target: "_blank", rel: "noopener", textContent: t });
   d.append(
     back,
     " ",
     k + " " + o.id + (o.id > 0 ? " v" + o.v : " new") + " " + info + " ",
-    o.id > 0
-      ? el("a", {
-          href: C.web + "/" + k + "/" + o.id,
-          target: "_blank",
-          rel: "noopener",
-          textContent: "osm",
-        })
-      : "",
   );
+  if (o.id > 0)
+    d.append(
+      lk(C.web + "/" + k + "/" + o.id, "osm"),
+      " ",
+      lk(C.web + "/" + k + "/" + o.id + "/history", "history"),
+      " ",
+      lk(C.web + "/edit?editor=id&" + k + "=" + o.id, "id"),
+      " ",
+      lk("https://level0.osmz.ru/?url=" + k + "/" + o.id, "level0"),
+    );
   rhist(d, o, k);
   d.append(el("div", { id: "ph" }));
   if (ppick) rpick(d, o);
@@ -122,6 +126,14 @@ function rsave(d, back) {
   });
   cm.setAttribute("list", "cml");
   cm.setAttribute("autocomplete", "off");
+  const sg = el("button", {
+    textContent: "suggest",
+    onclick: () => {
+      cmt = suggestComment();
+      cm.value = cmt;
+      localStorage.setItem("cm", cmt);
+    },
+  });
   const sr = el("input", {
     size: 30,
     placeholder: "source (optional)",
@@ -131,18 +143,27 @@ function rsave(d, back) {
       localStorage.setItem("sv", srcv);
     },
   });
+  const n = P.c + P.m + P.d;
   d.append(
     back,
     el("br"),
     el("b", { textContent: "upload to openstreetmap" }),
     el("br"),
     cm,
+    sg,
     el("br"),
     sr,
     el("br"),
     el("div", {
       className: "head",
-      textContent: "changes: +" + P.c + " ~" + P.m + " -" + P.d,
+      textContent:
+        "changes: +" +
+        P.c +
+        " ~" +
+        P.m +
+        " -" +
+        P.d +
+        (n > 9000 ? " (" + n + " of 10000 max)" : ""),
     }),
   );
   if (VAL.list.length)
@@ -160,6 +181,7 @@ function rsave(d, back) {
   d.append(
     el("br"),
     el("button", { id: "upb", textContent: "upload", onclick: upload }),
+    el("button", { textContent: "download .osc", onclick: exportOsc }),
     el("button", {
       textContent: "discard",
       onclick: () => {

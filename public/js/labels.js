@@ -130,7 +130,7 @@ function labels(S, ox, oy) {
     g.restore();
   };
   g.save();
-  g.font = "11px monospace";
+  g.font = LSZ + "px monospace";
   g.textAlign = "center";
   g.textBaseline = "middle";
   g.lineJoin = "round";

@@ -68,6 +68,7 @@ function paint() {
   if (L.n) nts(S, ox, oy);
   diffDraw(S, ox, oy);
   over(S, ox, oy);
+  gpsDraw(S, ox, oy);
   measDraw(S, ox, oy);
   msDraw(S, ox, oy);
   shapeDraw(S, ox, oy);

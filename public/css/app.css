@@ -252,3 +252,20 @@ details > div {
 #co {
   cursor: pointer;
 }
+#ask {
+  position: fixed;
+  left: 50%;
+  bottom: 5em;
+  transform: translateX(-50%);
+  z-index: 40;
+  padding: 0.4em 0.6em;
+  border: 1px solid;
+}
+#sl button.on,
+#pfd button.on {
+  font-weight: bold;
+  text-decoration: underline;
+}
+#fdr div {
+  padding: 0.1em 0;
+}

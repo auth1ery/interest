@@ -56,8 +56,65 @@ function tileUrl(z, x, y, s = src) {
     .replaceAll("{s}", "abc"[(x + y) % 3]);
 }
 
+let RET = localStorage.getItem("ret") == "1",
+  LWM = +localStorage.getItem("lwm") || 1,
+  LSZ = +localStorage.getItem("lsz") || 11;
+
 const tcMax = () =>
-  Math.max(400, (Math.ceil(CW / 256) + 2) * (Math.ceil(CH / 256) + 2) * 3);
+  Math.max(
+    400,
+    (Math.ceil(CW / 256) + 2) * (Math.ceil(CH / 256) + 2) * 3 * (RET ? 4 : 1),
+  );
+
+const zf = () => Math.max(0.4, Math.min(1, 0.4 + (V.z - 15) * 0.2)) * LWM;
+
+function nts(S, ox, oy) {
+  notes.forEach((n) => {
+    if (!n.open && !L.c) return;
+    const x = n.x * S + ox,
+      y = n.y * S + oy;
+    if (x < -9 || x > CW + 9 || y < -9 || y > CH + 9) return;
+    g.fillStyle = n.open ? (dm ? "#f30" : "#c00") : dm ? "#0c0" : "#070";
+    g.beginPath();
+    g.moveTo(x, y - 7);
+    g.lineTo(x + 6, y);
+    g.lineTo(x, y + 7);
+    g.lineTo(x - 6, y);
+    g.fill();
+  });
+}
+
+L.c = 1;
+
+$("lc").onchange = (e) => {
+  L.c = e.target.checked ? 1 : 0;
+  draw();
+};
+
+$("rt").checked = RET;
+
+$("rt").onchange = (e) => {
+  RET = e.target.checked;
+  localStorage.setItem("ret", RET ? "1" : "0");
+  draw();
+};
+
+$("lsz").value = LSZ;
+
+$("lsz").oninput = (e) => {
+  LSZ = +e.target.value;
+  localStorage.setItem("lsz", LSZ);
+  twCache.clear();
+  draw();
+};
+
+$("lwm").value = Math.round(LWM * 100);
+
+$("lwm").oninput = (e) => {
+  LWM = e.target.value / 100;
+  localStorage.setItem("lwm", LWM);
+  draw();
+};
 
 function tile(z, x, y, s = src) {
   const k = s + "/" + z + "/" + x + "/" + y;
@@ -119,7 +176,7 @@ function ancestor(s, tz, xx, y) {
 
 function tiles(S, s = src) {
   if (s == "none" || !SRC[s].u) return;
-  const tz = Math.min(Math.round(V.z), 19),
+  const tz = Math.min(Math.round(V.z + (RET ? Math.log2(DPR) : 0)), 19),
     n = 1 << tz,
     ts = S / n,
     x0 = Math.floor((V.x - CW / 2 / S) * n),
@@ -304,8 +361,6 @@ function sty(o) {
   return (o.s = k + w);
 }
 
-const zf = () => Math.max(0.4, Math.min(1, 0.4 + (V.z - 15) * 0.2));
-
 const lw = (o) => (isArea(o) ? 2 : +sty(o)[1]) * zf();
 
 function isArea(w) {
@@ -485,21 +540,6 @@ function gpxl(S, ox, oy) {
     }
   }
   g.stroke();
-}
-
-function nts(S, ox, oy) {
-  notes.forEach((n) => {
-    const x = n.x * S + ox,
-      y = n.y * S + oy;
-    if (x < -9 || x > CW + 9 || y < -9 || y > CH + 9) return;
-    g.fillStyle = n.open ? (dm ? "#f30" : "#c00") : dm ? "#0c0" : "#070";
-    g.beginPath();
-    g.moveTo(x, y - 7);
-    g.lineTo(x + 6, y);
-    g.lineTo(x, y + 7);
-    g.lineTo(x - 6, y);
-    g.fill();
-  });
 }
 
 function over(S, ox, oy) {
