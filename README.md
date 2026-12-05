@@ -5,7 +5,8 @@
 - interest is a JavaScript OpenStreetMap editor (see <https://osm.org>) for simple and heavy mapping tasks.
 - It is powerful and very lightweight for what it does.
 - It can be ran on an iPhone 6s, and any older device easily without too much trouble. It is supported broadly across Chrome, Firefox, Safari, Opera, and Edge.
-- About the middle-ground between iD and JOSM.
+- Simple as iD to use, complex as JOSM if needed (and fast!).
+- Includes unique and useful advanced features such as line and area autocomplete, and datum/coordinate reference system (CRS) switching!
 
 ## Licenses
 
