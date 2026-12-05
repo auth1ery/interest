@@ -249,3 +249,6 @@ details > div {
 #tm p {
   margin: 0.3em 0;
 }
+#co {
+  cursor: pointer;
+}

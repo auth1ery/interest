@@ -185,17 +185,21 @@ function plus() {
 
 // what the crosshair would snap to, for the indicator drawn in over()
 let ch = { t: 0, h: null },
-  cht = 0;
+  cht = 0,
+  chk = "";
 
 function crossHit() {
   if (!tok || (sel && sel.t == "w" && sel.at)) return null;
   const now = Date.now();
-  if (now - ch.t > 100)
+  if (now - ch.t > 100) {
     ch = {
       t: now,
       h: hit(CW / 2, CH / 2, 0, sel && sel.t == "n" ? sel.id : undefined, 1),
     };
-  else {
+    const k = ch.h ? ch.h.k + (ch.h.o ? ch.h.o.id : "") : "";
+    if (k && k != chk) buzz(6);
+    chk = k;
+  } else {
     clearTimeout(cht);
     cht = setTimeout(draw, 120);
   }

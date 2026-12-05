@@ -56,6 +56,9 @@ function tileUrl(z, x, y, s = src) {
     .replaceAll("{s}", "abc"[(x + y) % 3]);
 }
 
+const tcMax = () =>
+  Math.max(400, (Math.ceil(CW / 256) + 2) * (Math.ceil(CH / 256) + 2) * 3);
+
 function tile(z, x, y, s = src) {
   const k = s + "/" + z + "/" + x + "/" + y;
   let t = tc.get(k),
@@ -83,10 +86,7 @@ function tile(z, x, y, s = src) {
     t.ld = -1;
     t.et = Date.now();
     t.errN = (t.errN || 0) + 1;
-    if (
-      t.errN < 4 &&
-      (typeof navigator === "undefined" || navigator.onLine)
-    ) {
+    if (t.errN < 4 && (typeof navigator === "undefined" || navigator.onLine)) {
       const wait = 4000 * Math.pow(2, Math.min(t.errN - 1, 4)) + 100;
       if (!tileRetryT) {
         tileRetryT = setTimeout(() => {
@@ -98,8 +98,23 @@ function tile(z, x, y, s = src) {
   };
   t.src = tileUrl(z, x, y, s);
   tc.set(k, t);
-  if (tc.size > 400) tcEvict(tc.keys().next().value);
+  while (tc.size > tcMax()) tcEvict(tc.keys().next().value);
   return t;
+}
+
+function tilesRetry() {
+  for (const [k, t] of [...tc]) if (t.ld == -1) tcEvict(k);
+  draw();
+}
+
+addEventListener("online", tilesRetry);
+
+function ancestor(s, tz, xx, y) {
+  for (let d = 1; d <= 3 && tz - d >= 0; d++) {
+    const p = tc.get(s + "/" + (tz - d) + "/" + (xx >> d) + "/" + (y >> d));
+    if (p && p.ld == 1) return [p, d];
+  }
+  return null;
 }
 
 function tiles(S, s = src) {
@@ -124,23 +139,106 @@ function tiles(S, s = src) {
         xx = ((x % n) + n) % n,
         t = tile(tz, xx, y, s);
       if (t.ld == 1) g.drawImage(t, sx, sy, sz, sz);
-      else if (t.ld == 0 && tz > 0) {
-        const p = tc.get(s + "/" + (tz - 1) + "/" + (xx >> 1) + "/" + (y >> 1));
-        if (p && p.ld == 1)
-          g.drawImage(
-            p,
-            (xx & 1) * 128,
-            (y & 1) * 128,
-            128,
-            128,
-            sx,
-            sy,
-            sz,
-            sz,
-          );
+      else if (tz > 0) {
+        const a = ancestor(s, tz, xx, y);
+        if (a) {
+          const p = a[0],
+            m = (1 << a[1]) - 1,
+            w = p.naturalWidth / (1 << a[1]);
+          g.drawImage(p, (xx & m) * w, (y & m) * w, w, w, sx, sy, sz, sz);
+        }
       }
     }
   g.globalAlpha = 1;
+}
+
+function gpxl(S, ox, oy) {
+  const x0 = V.x - CW / 2 / S,
+    x1 = V.x + CW / 2 / S,
+    y0 = V.y - CH / 2 / S,
+    y1 = V.y + CH / 2 / S,
+    on = new Set(GPXF.filter((f) => f.on).map((f) => f.id)),
+    col = dm ? "#0ff" : "#00c";
+  g.strokeStyle = col;
+  g.lineWidth = 2;
+  g.beginPath();
+  for (const l of lines) {
+    if (!on.has(l.f)) continue;
+    const b = l.b;
+    if (b[2] < x0 || b[0] > x1 || b[3] < y0 || b[1] > y1) continue;
+    const a = l.a;
+    let lx = -1e9,
+      ly = -1e9;
+    for (let i = 0; i < a.length; i += 2) {
+      const x = a[i] * S + ox,
+        y = a[i + 1] * S + oy;
+      if (i && i < a.length - 2 && Math.abs(x - lx) + Math.abs(y - ly) < 1.5)
+        continue;
+      if (i) g.lineTo(x, y);
+      else g.moveTo(x, y);
+      lx = x;
+      ly = y;
+    }
+  }
+  g.stroke();
+  g.fillStyle = col;
+  for (const p of wpts) {
+    if (!on.has(p.f)) continue;
+    const x = p.x * S + ox,
+      y = p.y * S + oy;
+    if (x < -9 || x > CW + 9 || y < -9 || y > CH + 9) continue;
+    g.beginPath();
+    g.moveTo(x, y - 6);
+    g.lineTo(x + 5, y);
+    g.lineTo(x, y + 6);
+    g.lineTo(x - 5, y);
+    g.closePath();
+    g.fill();
+    if (p.n && V.z >= 15) {
+      g.save();
+      g.font = "11px monospace";
+      g.textAlign = "center";
+      g.lineJoin = "round";
+      g.lineWidth = 3;
+      g.strokeStyle = dm ? "#000" : "#fff";
+      g.strokeText(p.n, x, y - 10);
+      g.fillText(p.n, x, y - 10);
+      g.restore();
+    }
+  }
+}
+
+const niceNum = (t) => {
+  const p = Math.pow(10, Math.floor(Math.log10(t)));
+  return [1, 2, 5, 10].reduce((a, k) => (k * p <= t ? k * p : a), p);
+};
+
+function scalebar() {
+  const m = mpp(),
+    t = m * 100;
+  let w, label;
+  if (UNITS == "i") {
+    const ft = t / 0.3048;
+    if (ft >= 1000) {
+      const mi = niceNum(ft / 5280);
+      w = (mi * 1609.344) / m;
+      label = +mi.toFixed(2) + " mi";
+    } else {
+      const f = niceNum(ft);
+      w = (f * 0.3048) / m;
+      label = f + " ft";
+    }
+  } else {
+    const nice = niceNum(t);
+    w = nice / m;
+    label = fm(nice);
+  }
+  g.fillStyle = dm ? "#fff" : "#000";
+  g.fillRect(10, CH - 12, w, 2);
+  g.fillRect(10, CH - 16, 1, 6);
+  g.fillRect(10 + w, CH - 16, 1, 6);
+  g.font = "11px monospace";
+  g.fillText(label, 14, CH - 20);
 }
 
 function swipeDraw(S) {
@@ -217,7 +315,10 @@ function isArea(w) {
   let r = false;
   if (n.length >= 4 && n[0] == n[n.length - 1]) {
     if (t.area == "yes") r = true;
-    else if (t.area != "no" && !(t.highway || t.barrier || t.waterway || t.railway || t.junction))
+    else if (
+      t.area != "no" &&
+      !(t.highway || t.barrier || t.waterway || t.railway || t.junction)
+    )
       r = !!(
         t.building ||
         t.landuse ||

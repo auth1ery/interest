@@ -559,11 +559,60 @@ function connectDrop(n, x, y) {
   }
 }
 
-const fm = (m) =>
-  m < 1000 ? m.toFixed(m < 10 ? 1 : 0) + " m" : (m / 1000).toFixed(2) + " km";
+let UNITS = localStorage.getItem("un") == "i" ? "i" : "m";
 
-const fa = (a) =>
-  a < 1e4 ? a.toFixed(0) + " m2" : (a / 1e4).toFixed(2) + " ha";
+const fm = (m) => {
+  if (UNITS == "i") {
+    const ft = m / 0.3048;
+    return ft < 1000
+      ? ft.toFixed(ft < 10 ? 1 : 0) + " ft"
+      : (m / 1609.344).toFixed(2) + " mi";
+  }
+  return m < 1000
+    ? m.toFixed(m < 10 ? 1 : 0) + " m"
+    : (m / 1000).toFixed(2) + " km";
+};
+
+const fa = (a) => {
+  if (UNITS == "i")
+    return a < 4046.8564
+      ? (a * 10.7639104).toFixed(0) + " ft2"
+      : (a / 4046.8564).toFixed(2) + " ac";
+  return a < 1e4 ? a.toFixed(0) + " m2" : (a / 1e4).toFixed(2) + " ha";
+};
+
+function connectDrop(n, x, y) {
+  const h = hit(x, y, 0, n.id);
+  if (!h) return;
+  if (h.k == "s") {
+    const w = h.o;
+    rec("w", w.id);
+    w.n.splice(h.i + 1, 0, n.id);
+    touch(w);
+    n.x = h.x;
+    n.y = h.y;
+    setLL(n);
+    touch(n);
+    BV++;
+    buzz(10);
+  } else if (h.k == "n" && n.st == 2 && !has(n.t)) {
+    const t = h.o,
+      mine = [...ways.values()].filter((w) => w.st != 3 && w.n.includes(n.id));
+    for (const w of mine) {
+      const i = w.n.indexOf(n.id);
+      if (w.n[i - 1] == t.id || w.n[i + 1] == t.id) return;
+    }
+    for (const w of mine) {
+      rec("w", w.id);
+      w.n = w.n.map((i) => (i == n.id ? t.id : i));
+      touch(w);
+    }
+    nodes.delete(n.id);
+    BV++;
+    buzz(10);
+    if (sel && sel.t == "n" && sel.id == n.id) select("n", t.id);
+  }
+}
 
 function mdist(a, b) {
   const R = 6371008.8,

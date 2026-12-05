@@ -43,9 +43,24 @@ const acts = {
   gps: locate,
   pane: (a) => pane(a || ""),
   theme: () => {
-    localStorage.setItem("th", dark ? "l" : "d");
+    const s = localStorage.getItem("th"),
+      sys = mq.matches ? "d" : "l",
+      opp = sys == "d" ? "l" : "d";
+    if (!s) localStorage.setItem("th", opp);
+    else if (s == opp) localStorage.setItem("th", sys);
+    else localStorage.removeItem("th");
     theme();
+    const t = localStorage.getItem("th");
+    msg("theme: " + (t ? (t == "d" ? "dark" : "light") : "auto"), true);
   },
+  units: () => {
+    UNITS = UNITS == "m" ? "i" : "m";
+    localStorage.setItem("un", UNITS);
+    msg("units: " + (UNITS == "m" ? "metric" : "imperial"), true);
+    draw();
+    rsel();
+  },
+  link: () => copyText(location.href),
   login: () => {
     if (tok) logout();
     else login();
@@ -126,8 +141,14 @@ $("lt").onchange = (e) => {
 
 $("br").oninput = (e) => {
   BR = e.target.value / 100;
+  try {
+    localStorage.setItem("brt", BR);
+  } catch (x) {}
   draw();
 };
+
+$("co").onclick = (e) =>
+  copyText(e.shiftKey ? location.href : $("co").textContent.trim());
 
 $("mw").addEventListener(
   "pointerdown",
@@ -182,7 +203,7 @@ document.addEventListener(
 addEventListener("keydown", (e) => {
   modKey(e);
   if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
-  const k = e.key,
+  const k = e.key.length == 1 ? e.key.toLowerCase() : e.key,
     ctl = e.ctrlKey || e.metaKey;
   if (k == "Tab" && !ctl && AUTO.g) {
     e.preventDefault();

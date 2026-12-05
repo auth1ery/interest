@@ -55,28 +55,41 @@ const has = (t) => {
   return 0;
 };
 
-// status line, plus a toast on mobile where the status line is easy to miss.
-// pass quiet=true for hints that should not pop up.
+const BAD = /fail|error|required|too long|bad tag|conflict|first/i;
+
 const msg = (s, quiet) => {
   $("st").textContent = s;
-  if (!quiet && s && typeof toast == "function" && MOB()) toast(s);
+  if (quiet || !s || typeof toast != "function") return;
+  if (MOB()) toast(s);
+  else if (BAD.test(s)) toast(s, 6000);
 };
 
-// "3 days ago" from an iso timestamp ("" if it does not parse, which, hopefully not)
 const ago = (iso) => {
   const t = Date.parse(iso);
   if (!isFinite(t)) return "";
-  const s = Math.max(0, (Date.now() - t) / 1000);
+  const s = Math.max(0, (Date.now() - t) / 1000),
+    u = (n, w) => n + " " + w + (n == 1 ? "" : "s") + " ago";
   if (s < 90) return "just now";
   const m = s / 60;
   if (m < 90) return Math.round(m) + " min ago";
   const h = m / 60;
-  if (h < 36) return Math.round(h) + " hours ago";
+  if (h < 36) return u(Math.round(h), "hour");
   const d = h / 24;
-  if (d < 45) return Math.round(d) + " days ago";
+  if (d < 45) return u(Math.round(d), "day");
   const mo = d / 30.44;
-  if (mo < 24) return Math.round(mo) + " months ago";
-  return Math.round(d / 365.25) + " years ago";
+  if (mo < 24) return u(Math.round(mo), "month");
+  return u(Math.round(d / 365.25), "year");
+};
+
+const copyText = async (s) => {
+  try {
+    await navigator.clipboard.writeText(s);
+    msg("copied " + (s.length > 60 ? s.slice(0, 57) + "..." : s), true);
+    return true;
+  } catch (e) {
+    msg("copy failed");
+    return false;
+  }
 };
 
 // "2025-06-01 12:00 utc"

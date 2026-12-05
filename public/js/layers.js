@@ -18,13 +18,24 @@
 
 // layers.js - panes, imagery and gpx layers...
 
+const wpts = [],
+  GPXF = [];
+
+let gpxId = 0;
+
 function gpx(s, dat) {
   const d = new DOMParser().parseFromString(s, "text/xml"),
-    out = [],
     t = CRS.epoch(),
     cv =
-      dat && CRS.moves(dat) ? (la, lo) => CRS.toWgs(dat, la, lo, 0, t) : null;
+      dat && CRS.moves(dat) ? (la, lo) => CRS.toWgs(dat, la, lo, 0, t) : null,
+    out = { lines: [], pts: [] };
   if (d.getElementsByTagName("parsererror").length) return null;
+  const ll = (e) => {
+    let la = +e.getAttribute("lat"),
+      lo = +e.getAttribute("lon");
+    if (cv) [la, lo] = cv(la, lo);
+    return [X(lo), Y(la)];
+  };
   [
     ["trkseg", "trkpt"],
     ["rte", "rtept"],
@@ -38,11 +49,7 @@ function gpx(s, dat) {
         x1 = -9,
         y1 = -9;
       for (let k = 0; k < p.length; k++) {
-        let la = +p[k].getAttribute("lat"),
-          lo = +p[k].getAttribute("lon");
-        if (cv) [la, lo] = cv(la, lo);
-        const x = X(lo),
-          y = Y(la);
+        const [x, y] = ll(p[k]);
         r[2 * k] = x;
         r[2 * k + 1] = y;
         if (x < x0) x0 = x;
@@ -50,42 +57,188 @@ function gpx(s, dat) {
         if (y < y0) y0 = y;
         if (y > y1) y1 = y;
       }
-      if (p.length > 1) out.push({ a: r, b: [x0, y0, x1, y1] });
+      if (p.length > 1) out.lines.push({ a: r, b: [x0, y0, x1, y1] });
     }
   });
+  const w = d.getElementsByTagName("wpt");
+  for (let i = 0; i < w.length; i++) {
+    const [x, y] = ll(w[i]),
+      nm = w[i].getElementsByTagName("name")[0];
+    out.pts.push({ x, y, n: nm ? nm.textContent.trim() : "" });
+  }
   return out;
 }
 
-function addLines(r) {
-  if (!r || !r.length) {
+function gpxList() {
+  const d = $("gl");
+  if (!d) return;
+  d.textContent = "";
+  for (const f of GPXF)
+    d.append(
+      el(
+        "div",
+        null,
+        el(
+          "label",
+          null,
+          el("input", {
+            type: "checkbox",
+            checked: !!f.on,
+            onchange: (e) => {
+              f.on = e.target.checked ? 1 : 0;
+              draw();
+            },
+          }),
+          " " + f.name + " ",
+        ),
+        el("button", {
+          textContent: "zoom",
+          onclick: () => fit(...f.b),
+        }),
+        el("button", {
+          textContent: "x",
+          title: "remove",
+          onclick: () => removeGpx(f.id),
+        }),
+      ),
+    );
+}
+
+function removeGpx(id) {
+  for (let i = lines.length - 1; i >= 0; i--)
+    if (lines[i].f == id) lines.splice(i, 1);
+  for (let i = wpts.length - 1; i >= 0; i--)
+    if (wpts[i].f == id) wpts.splice(i, 1);
+  const i = GPXF.findIndex((f) => f.id == id);
+  if (i >= 0) GPXF.splice(i, 1);
+  gpxList();
+  draw();
+}
+
+function addLines(r, name) {
+  if (!r || (!r.lines.length && !r.pts.length)) {
     msg("no track in file");
     return;
   }
-  lines.push(...r);
+  const id = ++gpxId;
   let x0 = 9,
     y0 = 9,
     x1 = -9,
     y1 = -9;
-  for (const l of r) {
+  for (const l of r.lines) {
+    l.f = id;
     x0 = Math.min(x0, l.b[0]);
     y0 = Math.min(y0, l.b[1]);
     x1 = Math.max(x1, l.b[2]);
     y1 = Math.max(y1, l.b[3]);
   }
+  for (const p of r.pts) {
+    p.f = id;
+    x0 = Math.min(x0, p.x);
+    y0 = Math.min(y0, p.y);
+    x1 = Math.max(x1, p.x);
+    y1 = Math.max(y1, p.y);
+  }
+  if (x1 - x0 < 1e-6) {
+    x0 -= 1e-5;
+    x1 += 1e-5;
+  }
+  if (y1 - y0 < 1e-6) {
+    y0 -= 1e-5;
+    y1 += 1e-5;
+  }
+  lines.push(...r.lines);
+  wpts.push(...r.pts);
+  GPXF.push({ id, name: name || "gpx " + id, on: 1, b: [x0, y0, x1, y1] });
+  gpxList();
   fit(x0, y0, x1, y1);
 }
 
-$("gf").onchange = async (e) => {
-  // girlfriend???? thats something ill never get
+async function gpxFiles(fl) {
   const dat = $("gd").checked ? CRSUI.sel().d : "";
-  for (const f of e.target.files) addLines(gpx(await f.text(), dat));
+  for (const f of fl) {
+    if (!/\.(gpx|xml)$/i.test(f.name)) continue;
+    addLines(gpx(await f.text(), dat), f.name);
+  }
+}
+
+$("gf").onchange = async (e) => {
+  const fl = [...e.target.files];
   e.target.value = "";
+  await gpxFiles(fl);
 };
+
+$("mw").addEventListener("dragover", (e) => {
+  if (e.dataTransfer && [...e.dataTransfer.types].includes("Files"))
+    e.preventDefault();
+});
+
+$("mw").addEventListener("drop", (e) => {
+  e.preventDefault();
+  gpxFiles([...e.dataTransfer.files]);
+});
 
 $("gc").onclick = () => {
   lines.length = 0;
+  wpts.length = 0;
+  GPXF.length = 0;
+  gpxList();
   draw();
 };
+
+async function loadTrace(t) {
+  try {
+    const x = await (
+      await call("GET", "/gpx/" + t.id + "/data.xml", { auth: 1 })
+    ).text();
+    addLines(gpx(x), t.n);
+  } catch (er) {
+    msg("trace failed: " + er.message);
+  }
+}
+
+function traceUI(d, all) {
+  d.textContent = "";
+  const box = el("div");
+  let n = 50;
+  const paint = () => {
+    const q = inp.value.trim().toLowerCase(),
+      m = all.filter((t) => t.n.toLowerCase().includes(q));
+    box.textContent = "";
+    m.slice(0, n).forEach((t) =>
+      box.append(
+        el(
+          "div",
+          null,
+          el("button", { textContent: t.n, onclick: () => loadTrace(t) }),
+          " ",
+          el("small", { textContent: t.d }),
+        ),
+      ),
+    );
+    if (m.length > n)
+      box.append(
+        el("button", {
+          textContent: "more (" + (m.length - n) + ")",
+          onclick: () => {
+            n += 50;
+            paint();
+          },
+        }),
+      );
+    if (!m.length) box.append("no traces");
+  };
+  const inp = el("input", {
+    size: 24,
+    placeholder: "filter traces",
+    oninput: () => {
+      n = 50;
+      paint();
+    },
+  });
+  d.append(inp, box);
+  paint();
+}
 
 $("mt").onclick = async () => {
   if (!need()) return;
@@ -93,46 +246,160 @@ $("mt").onclick = async () => {
   d.textContent = "loading...";
   try {
     const x = new DOMParser()
-      .parseFromString(
-        await (await call("GET", "/user/gpx_files", { auth: 1 })).text(),
-        "text/xml",
-      )
-      .getElementsByTagName("gpx_file");
-    d.textContent = "";
-    if (!x.length) d.textContent = "no traces";
-    for (let i = 0; i < Math.min(x.length, 100); i++) {
-      const id = x[i].getAttribute("id"),
-        nm = x[i].getAttribute("name");
-      d.append(
-        el(
-          "div",
-          null,
-          el("button", {
-            textContent: nm,
-            onclick: async () => {
-              try {
-                addLines(
-                  gpx(
-                    await (
-                      await call("GET", "/gpx/" + id + "/data.xml", {
-                        auth: 1,
-                      })
-                    ).text(),
-                  ),
-                );
-              } catch (er) {
-                msg("trace failed: " + er.message);
-              }
-            },
-          }),
-        ),
-      );
+        .parseFromString(
+          await (await call("GET", "/user/gpx_files", { auth: 1 })).text(),
+          "text/xml",
+        )
+        .getElementsByTagName("gpx_file"),
+      all = [];
+    for (let i = 0; i < x.length; i++) {
+      const id = +x[i].getAttribute("id");
+      all.push({
+        id,
+        n: x[i].getAttribute("name") || "trace " + id,
+        d: (x[i].getAttribute("timestamp") || "").slice(0, 10),
+      });
     }
+    all.sort((a, b) => b.id - a.id);
+    traceUI(d, all);
   } catch (er) {
     d.textContent = "";
     msg("traces failed: " + er.message);
   }
 };
+
+const cuHist = () => {
+  try {
+    return JSON.parse(localStorage.getItem("cul") || "[]");
+  } catch (e) {
+    return [];
+  }
+};
+
+function cuRemember(v) {
+  const r = cuHist().filter((x) => x != v);
+  r.unshift(v);
+  try {
+    localStorage.setItem("cul", JSON.stringify(r.slice(0, 6)));
+  } catch (e) {}
+}
+
+function bgInit() {
+  if (!SRC[src]) src = "osm";
+  try {
+    OFFS = JSON.parse(localStorage.getItem("offs") || "{}");
+  } catch (e) {}
+  BR = Math.min(1, Math.max(0.2, +localStorage.getItem("brt") || 1));
+  $("br").value = Math.round(BR * 100);
+  const d = $("bgl");
+  d.textContent = "";
+  $("psr").textContent = "";
+  for (const k in SRC) {
+    const o = SRC[k];
+    d.append(
+      el(
+        "div",
+        null,
+        el(
+          "label",
+          null,
+          el("input", {
+            type: "radio",
+            name: "bg",
+            value: k,
+            checked: k == src,
+            onchange: () => setSrc(k),
+          }),
+          " " + o.n,
+        ),
+      ),
+    );
+  }
+  const ci = el("input", {
+    size: 28,
+    placeholder: "https://host/{z}/{x}/{y}.png",
+    value: SRC.custom.u,
+    spellcheck: false,
+  });
+  ci.setAttribute("list", "cul");
+  ci.onchange = () => {
+    const v = ci.value.trim();
+    if (v && !okTms(v)) {
+      msg("tms url needs https and {z} {x} {y} or {-y}");
+      return;
+    }
+    SRC.custom.u = v;
+    localStorage.setItem("cu", v);
+    if (v) cuRemember(v);
+    for (const k of [...tc.keys()]) if (k.startsWith("custom/")) tcEvict(k);
+    if (v) src = "custom";
+    bgInit();
+  };
+  const ss = el(
+    "select",
+    {
+      onchange: () => {
+        SW.src = ss.value;
+        draw();
+      },
+    },
+    ...Object.keys(SRC)
+      .filter((k) => k != "none")
+      .map((k) =>
+        el("option", {
+          value: k,
+          textContent: SRC[k].n,
+          selected: k == SW.src,
+        }),
+      ),
+  );
+  d.append(
+    el("div", null, el("small", { textContent: "custom tms url " }), ci),
+    el(
+      "datalist",
+      { id: "cul" },
+      ...cuHist().map((v) => el("option", { value: v })),
+    ),
+    el(
+      "div",
+      null,
+      el(
+        "label",
+        null,
+        el("input", {
+          type: "checkbox",
+          checked: SW.on,
+          onchange: (e) => {
+            SW.on = e.target.checked;
+            draw();
+          },
+        }),
+        " swipe vs ",
+      ),
+      ss,
+    ),
+    el("small", {
+      textContent: "alt+arrows nudge imagery, shift for 2 m",
+    }),
+    el(
+      "div",
+      null,
+      el("button", {
+        textContent: "reset all offsets",
+        onclick: () => {
+          OFFS = {};
+          offSave();
+          offIn();
+          draw();
+          msg("all imagery offsets reset", true);
+        },
+      }),
+      el("button", { textContent: "reload imagery", onclick: tilesRetry }),
+    ),
+  );
+  setSrc(src);
+  rsearch($("psr"));
+}
 
 let pcur = "";
 
@@ -194,96 +461,3 @@ $("wf").onchange = (e) => {
   WF = e.target.checked;
   draw();
 };
-
-function bgInit() {
-  if (!SRC[src]) src = "osm";
-  try {
-    OFFS = JSON.parse(localStorage.getItem("offs") || "{}");
-  } catch (e) {}
-  const d = $("bgl");
-  d.textContent = "";
-  $("psr").textContent = "";
-  for (const k in SRC) {
-    const o = SRC[k];
-    d.append(
-      el(
-        "div",
-        null,
-        el(
-          "label",
-          null,
-          el("input", {
-            type: "radio",
-            name: "bg",
-            value: k,
-            checked: k == src,
-            onchange: () => setSrc(k),
-          }),
-          " " + o.n,
-        ),
-      ),
-    );
-  }
-  const ci = el("input", {
-    size: 28,
-    placeholder: "https://host/{z}/{x}/{y}.png",
-    value: SRC.custom.u,
-    spellcheck: false,
-  });
-  ci.onchange = () => {
-    const v = ci.value.trim();
-    if (v && !okTms(v)) {
-      msg("tms url needs https and {z} {x} {y} or {-y}");
-      return;
-    }
-    SRC.custom.u = v;
-    localStorage.setItem("cu", v);
-    for (const k of [...tc.keys()]) if (k.startsWith("custom/")) tcEvict(k);
-    if (v) src = "custom";
-    bgInit();
-  };
-  const ss = el(
-    "select",
-    {
-      onchange: () => {
-        SW.src = ss.value;
-        draw();
-      },
-    },
-    ...Object.keys(SRC)
-      .filter((k) => k != "none")
-      .map((k) =>
-        el("option", {
-          value: k,
-          textContent: SRC[k].n,
-          selected: k == SW.src,
-        }),
-      ),
-  );
-  d.append(
-    el("div", null, el("small", { textContent: "custom tms url " }), ci),
-    el(
-      "div",
-      null,
-      el(
-        "label",
-        null,
-        el("input", {
-          type: "checkbox",
-          checked: SW.on,
-          onchange: (e) => {
-            SW.on = e.target.checked;
-            draw();
-          },
-        }),
-        " swipe vs ",
-      ),
-      ss,
-    ),
-    el("small", {
-      textContent: "alt+arrows nudge imagery, shift for 2 m",
-    }),
-  );
-  setSrc(src);
-  rsearch($("psr"));
-}

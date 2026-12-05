@@ -104,15 +104,20 @@
           <label><input type="checkbox" id="lt" />public gps traces</label
           ><br />
           <label><input type="checkbox" id="wf" />wireframe</label><br />
+          <label><input type="checkbox" id="ll" checked />labels</label><br />
+          <label><input type="checkbox" id="la" checked />oneway arrows</label
+          ><br />
           <label><input type="checkbox" id="tc" />send error reports</label
           ><br />
           <button data-a="reload">reload</button>
+          <button data-a="units">units</button>
           <hr />
           gpx <input type="file" id="gf" accept=".gpx,.xml" multiple /><br />
           <label
             ><input type="checkbox" id="gd" />gpx is in selected datum</label
           ><br />
           <button id="gc">clear gpx</button><button id="mt">my traces</button>
+          <div id="gl"></div>
           <div id="tl"></div>
           <hr />
           <b>coordinates (advanced)</b><br />
@@ -236,6 +241,7 @@ made with love by <a href="https://cloudlull.fyi">cloudlull collective</a>.
     <!-- init scripts -->
     <script defer src="/js/telemetry.js"></script>
     <script defer src="/js/util.js"></script>
+    <script defer src="/js/kv.js"></script>
     <script defer src="/crs/core.js"></script>
     <script defer src="/crs/index.js"></script>
     <script defer src="/js/data.js"></script>

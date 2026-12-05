@@ -120,6 +120,8 @@ function rsave(d, back) {
       localStorage.setItem("cm", cmt);
     },
   });
+  cm.setAttribute("list", "cml");
+  cm.setAttribute("autocomplete", "off");
   const sr = el("input", {
     size: 30,
     placeholder: "source (optional)",

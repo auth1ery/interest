@@ -77,6 +77,8 @@ function palCmds() {
   add("choose preset", "p", openPick);
   add("zoom to selection", "z", zoomSel);
   add("my location", "", locate);
+  add("copy link to this view", "", acts.link);
+  add("toggle units (metric, imperial)", "", acts.units);
   add("show changes on map", "", () => {
     DIFF.on ^= 1;
     draw();
@@ -102,8 +104,11 @@ function palCmds() {
   add("data panel", "f", () => openPane("dt"));
   add("help", "h", () => openPane("hl"));
   add("menu", "", () => openPane("st"));
-  add("toggle theme", "", acts.theme);
+  add("cycle theme (auto, light, dark)", "", acts.theme);
   add(tok ? "logout" : "login", "", acts.login);
+  add("imagery: reload tiles", "", tilesRetry);
+  add("gpx: load file", "", () => $("gf").click());
+  add("gpx: clear all", "", () => $("gc").click());
   Object.keys(SRC).forEach((k) =>
     add("imagery: " + SRC[k].n, "", () => {
       src = k;
@@ -112,6 +117,7 @@ function palCmds() {
   );
   [
     ["labels", "ll"],
+    ["oneway arrows", "la"],
     ["osm data", "ld"],
     ["notes", "ln"],
     ["public gps traces", "lt"],

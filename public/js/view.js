@@ -59,12 +59,12 @@ function paint() {
   tiles(S);
   swipeDraw(S);
   if (L.t) traces(S, ox, oy);
-  if (lines.length) gpxl(S, ox, oy);
+  if (lines.length || wpts.length) gpxl(S, ox, oy);
   if (L.d && V.z >= 14.5) {
     data(S, ox, oy);
     rdata(S, ox, oy);
   }
-  if (L.l) labels(S, ox, oy);
+  labels(S, ox, oy);
   if (L.n) nts(S, ox, oy);
   diffDraw(S, ox, oy);
   over(S, ox, oy);

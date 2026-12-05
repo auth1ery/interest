@@ -94,8 +94,11 @@ function arrows(w, od, S, ox, oy) {
   g.globalAlpha = 1;
 }
 
+const lbl = (t) =>
+  t.name || t["name:en"] || t.int_name || t.official_name || t.brand || "";
+
 function labels(S, ox, oy) {
-  if (V.z < 16.5) return;
+  if (V.z < 16.5 || (!L.l && !L.a)) return;
   const x0 = V.x - CW / 2 / S,
     x1 = V.x + CW / 2 / S,
     y0 = V.y - CH / 2 / S,
@@ -131,35 +134,38 @@ function labels(S, ox, oy) {
   g.textAlign = "center";
   g.textBaseline = "middle";
   g.lineJoin = "round";
-  nodes.forEach((n) => {
-    if (n.st == 3 || n.x < x0 || n.x > x1 || n.y < y0 || n.y > y1) return;
-    if (!has(n.t)) return;
-    const x = n.x * S + ox,
-      y = n.y * S + oy,
-      p = V.z >= 17 ? poi(n.t) : null;
-    if (p) {
-      g.fillStyle = p[1];
-      g.beginPath();
-      g.arc(x, y, 9, 0, 7);
-      g.fill();
-      g.lineWidth = 1.5;
-      g.strokeStyle = "#fff";
-      g.stroke();
-      g.save();
-      g.translate(x - 6.75, y - 6.75);
-      g.scale(0.9, 0.9);
-      g.fillStyle = "#fff";
-      g.fill(mkp(p[0]));
-      g.restore();
-      free(x - 10, y - 10, 20, 20);
-    }
-    const s =
-      (V.z >= 17.5 && n.t.name) || (V.z >= 18 && n.t["addr:housenumber"]) || "";
-    if (!s) return;
-    const w = textW(s);
-    if (free(x - w / 2 - 2, y + (p ? 11 : 4), w + 4, 13))
-      word(s, x, y + (p ? 17 : 10), 0, fg);
-  });
+  if (L.l)
+    nodes.forEach((n) => {
+      if (n.st == 3 || n.x < x0 || n.x > x1 || n.y < y0 || n.y > y1) return;
+      if (!has(n.t)) return;
+      const x = n.x * S + ox,
+        y = n.y * S + oy,
+        p = V.z >= 17 ? poi(n.t) : null;
+      if (p) {
+        g.fillStyle = p[1];
+        g.beginPath();
+        g.arc(x, y, 9, 0, 7);
+        g.fill();
+        g.lineWidth = 1.5;
+        g.strokeStyle = "#fff";
+        g.stroke();
+        g.save();
+        g.translate(x - 6.75, y - 6.75);
+        g.scale(0.9, 0.9);
+        g.fillStyle = "#fff";
+        g.fill(mkp(p[0]));
+        g.restore();
+        free(x - 10, y - 10, 20, 20);
+      }
+      const s =
+        (V.z >= 17.5 && lbl(n.t)) ||
+        (V.z >= 18 && n.t["addr:housenumber"]) ||
+        "";
+      if (!s) return;
+      const w = textW(s);
+      if (free(x - w / 2 - 2, y + (p ? 11 : 4), w + 4, 13))
+        word(s, x, y + (p ? 17 : 10), 0, fg);
+    });
   ways.forEach((w) => {
     if (w.st == 3 || w.n.length < 2 || !has(w.t)) return;
     wbb(w);
@@ -175,11 +181,12 @@ function labels(S, ox, oy) {
             t.junction == "roundabout"
           ? 1
           : 0;
-    if (od && t.highway) arrows(w, od, S, ox, oy);
+    if (od && t.highway && L.a) arrows(w, od, S, ox, oy);
+    if (!L.l) return;
     const ar = isArea(w),
       s = ar
-        ? (V.z >= 17 && t.name) || (V.z >= 18 && t["addr:housenumber"]) || ""
-        : t.name || t.ref || "";
+        ? (V.z >= 17 && lbl(t)) || (V.z >= 18 && t["addr:housenumber"]) || ""
+        : lbl(t) || t.ref || "";
     if (!s) return;
     const tw = textW(s);
     if (ar) {
@@ -218,6 +225,13 @@ function labels(S, ox, oy) {
   });
   g.restore();
 }
+
+L.a = 1;
+
+$("la").onchange = (e) => {
+  L.a = e.target.checked ? 1 : 0;
+  draw();
+};
 
 $("ll").onchange = (e) => {
   L.l = e.target.checked ? 1 : 0;

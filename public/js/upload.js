@@ -128,6 +128,33 @@ function check() {
   return "";
 }
 
+const cmHist = () => {
+  try {
+    return JSON.parse(localStorage.getItem("cmh") || "[]");
+  } catch (e) {
+    return [];
+  }
+};
+
+function cmList() {
+  let d = $("cml");
+  if (!d) {
+    d = el("datalist", { id: "cml" });
+    document.body.append(d);
+  }
+  d.textContent = "";
+  d.append(...cmHist().map((v) => el("option", { value: v })));
+}
+
+function cmRemember(s) {
+  const r = cmHist().filter((x) => x != s);
+  r.unshift(s);
+  try {
+    localStorage.setItem("cmh", JSON.stringify(r.slice(0, 10)));
+  } catch (e) {}
+  cmList();
+}
+
 async function upload() {
   if (!need()) return;
   const cm = cmt.trim();
@@ -160,13 +187,18 @@ async function upload() {
     call("PUT", "/changeset/" + cs + "/close", { auth: 1 }).catch(() => {});
     const id = cs;
     cs = 0;
+    cmRemember(cm);
     cmt = "";
     imgUsed.clear();
     localStorage.removeItem("cm");
     view = "sel";
     sheet(0);
     reset();
-    msg("uploaded in changeset " + id);
+    msg("uploaded in changeset " + id, true);
+    toast("uploaded in changeset " + id, 15000, {
+      label: "open",
+      fn: () => open(C.web + "/changeset/" + id, "_blank", "noopener"),
+    });
   } catch (x) {
     const closed = /closed/i.test(x.message);
     if (x.s == 410 || (x.s == 409 && closed)) cs = 0;
@@ -178,6 +210,66 @@ async function upload() {
     msg("upload failed: " + x.message);
     const b = $("upb");
     if (b) b.disabled = false;
+  }
+}
+
+let draftT = 0,
+  draftDirty = 0,
+  draftLoaded = 0,
+  draftWarn = 0;
+
+async function saveDraftNow() {
+  clearTimeout(draftT);
+  draftT = 0;
+  draftDirty = 0;
+  if (!draftLoaded) return;
+  if (!pending()) {
+    try {
+      localStorage.removeItem("dr");
+    } catch (e) {}
+    try {
+      await KV.del("dr");
+    } catch (e) {}
+    return;
+  }
+  const need2 = new Set(),
+    W = [],
+    N = [],
+    R = [];
+  ways.forEach((w) => {
+    if (w.st) {
+      W.push(slim(w));
+      w.n.forEach((i) => need2.add(i));
+    }
+  });
+  nodes.forEach((n) => {
+    if (n.st || need2.has(n.id)) N.push(slim(n));
+  });
+  rels.forEach((r) => {
+    if (r.st) R.push(slim(r));
+  });
+  let s;
+  try {
+    s = JSON.stringify({ n: N, w: W, q: R, r: [...rel], nid });
+  } catch (e) {
+    return;
+  }
+  try {
+    await KV.set("dr", s);
+    draftWarn = 0;
+    try {
+      localStorage.removeItem("dr");
+    } catch (e) {}
+    return;
+  } catch (e) {}
+  try {
+    localStorage.setItem("dr", s);
+    draftWarn = 0;
+  } catch (e) {
+    if (!draftWarn) {
+      draftWarn = 1;
+      toast("could not save your draft, upload soon", 8000);
+    }
   }
 }
 
@@ -218,41 +310,6 @@ const slim = (o) => {
   return r;
 };
 
-let draftT = 0,
-  draftDirty = 0;
-
-function saveDraftNow() {
-  clearTimeout(draftT);
-  draftT = 0;
-  draftDirty = 0;
-  try {
-    if (!pending()) {
-      localStorage.removeItem("dr");
-      return;
-    }
-    const need2 = new Set(),
-      W = [],
-      N = [],
-      R = [];
-    ways.forEach((w) => {
-      if (w.st) {
-        W.push(slim(w));
-        w.n.forEach((i) => need2.add(i));
-      }
-    });
-    nodes.forEach((n) => {
-      if (n.st || need2.has(n.id)) N.push(slim(n));
-    });
-    rels.forEach((r) => {
-      if (r.st) R.push(slim(r));
-    });
-    localStorage.setItem(
-      "dr",
-      JSON.stringify({ n: N, w: W, q: R, r: [...rel], nid }),
-    );
-  } catch (e) {}
-}
-
 function saveDraft() {
   draftDirty = 1;
   clearTimeout(draftT);
@@ -263,15 +320,38 @@ addEventListener("pagehide", () => {
   if (draftDirty) saveDraftNow();
 });
 
-function loadDraft() {
+async function loadDraft() {
   try {
-    const d = JSON.parse(localStorage.getItem("dr") || "null");
-    if (!d) return;
-    d.n.forEach((n) => nodes.set(n.id, n));
-    d.w.forEach((w) => ways.set(w.id, w));
-    (d.q || []).forEach((r) => rels.set(r.id, r));
-    d.r.forEach((r) => rel.add(r));
-    nid = Math.min(nid, d.nid);
-    msg("restored unsaved changes");
+    let raw = null;
+    try {
+      raw = await KV.get("dr");
+    } catch (e) {}
+    if (raw == null) {
+      raw = localStorage.getItem("dr");
+      if (raw != null) {
+        try {
+          await KV.set("dr", raw);
+          localStorage.removeItem("dr");
+        } catch (e) {}
+      }
+    }
+    const d = JSON.parse(raw || "null");
+    if (d) {
+      d.n.forEach((n) => nodes.set(n.id, n));
+      d.w.forEach((w) => ways.set(w.id, w));
+      (d.q || []).forEach((r) => rels.set(r.id, r));
+      d.r.forEach((r) => rel.add(r));
+      nid = Math.min(nid, d.nid);
+      toast("restored unsaved changes", 15000, {
+        label: "discard",
+        fn: () => reset(),
+      });
+    }
   } catch (e) {}
+  draftLoaded = 1;
+  BV++;
+  RV++;
+  changed();
 }
+
+cmList();
