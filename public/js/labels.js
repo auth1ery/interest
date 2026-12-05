@@ -19,16 +19,29 @@
 // labels.js - labels, arrows, points of interest
 
 function poi(t) {
-  if (t.amenity) return [PGL[t.amenity] || "o", "#c60"];
-  if (t.shop) return ["s", "#a0a"];
-  if (t.tourism) return [t.tourism == "hotel" ? "h" : "i", "#07a"];
-  if (t.leisure) return ["l", "#080"];
-  if (t.highway == "bus_stop") return ["b", "#06c"];
-  if (/^(station|halt|tram_stop)$/.test(t.railway || "")) return ["T", "#06c"];
-  if (t.emergency) return ["!", "#c00"];
-  if (t.historic) return ["h", "#840"];
-  if (t.natural == "peak") return ["^", "#840"];
-  if (t.natural == "tree") return ["*", "#080"];
+  if (t.amenity) {
+    const a = t.amenity;
+    return [
+      (a == "place_of_worship" && MKR[t.religion]) || MKA[a] || "circle",
+      "#c60",
+    ];
+  }
+  if (t.shop) return [MKS[t.shop] || "shop", "#a0a"];
+  if (t.tourism) return [MKT[t.tourism] || "information", "#07a"];
+  if (t.leisure) {
+    const l = t.leisure;
+    return [
+      (l == "pitch" ? MKP[t.sport] || "pitch" : MKL[l]) || "pitch",
+      "#080",
+    ];
+  }
+  if (t.highway == "bus_stop") return ["bus", "#06c"];
+  if (t.railway == "tram_stop") return ["rail-light", "#06c"];
+  if (/^(station|halt)$/.test(t.railway || "")) return ["rail", "#06c"];
+  if (t.emergency) return [MKE[t.emergency] || "danger", "#c00"];
+  if (t.historic) return [MKH[t.historic] || "historic", "#840"];
+  if (t.natural == "peak") return ["mountain", "#840"];
+  if (t.natural == "tree") return ["park-alt1", "#080"];
   return null;
 }
 
@@ -127,18 +140,25 @@ function labels(S, ox, oy) {
     if (p) {
       g.fillStyle = p[1];
       g.beginPath();
-      g.arc(x, y, 7, 0, 7);
+      g.arc(x, y, 9, 0, 7);
       g.fill();
+      g.lineWidth = 1.5;
+      g.strokeStyle = "#fff";
+      g.stroke();
+      g.save();
+      g.translate(x - 6.75, y - 6.75);
+      g.scale(0.9, 0.9);
       g.fillStyle = "#fff";
-      g.fillText(p[0], x, y + 0.5);
-      free(x - 8, y - 8, 16, 16);
+      g.fill(mkp(p[0]));
+      g.restore();
+      free(x - 10, y - 10, 20, 20);
     }
     const s =
       (V.z >= 17.5 && n.t.name) || (V.z >= 18 && n.t["addr:housenumber"]) || "";
     if (!s) return;
     const w = textW(s);
-    if (free(x - w / 2 - 2, y + (p ? 9 : 4), w + 4, 13))
-      word(s, x, y + (p ? 15 : 10), 0, fg);
+    if (free(x - w / 2 - 2, y + (p ? 11 : 4), w + 4, 13))
+      word(s, x, y + (p ? 17 : 10), 0, fg);
   });
   ways.forEach((w) => {
     if (w.st == 3 || w.n.length < 2 || !has(w.t)) return;
