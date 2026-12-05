@@ -115,7 +115,7 @@ function removeGpx(id) {
   draw();
 }
 
-function addLines(r, name) {
+function addLines(r, name, nofit) {
   if (!r || (!r.lines.length && !r.pts.length)) {
     msg("no track in file");
     return;
@@ -151,15 +151,7 @@ function addLines(r, name) {
   wpts.push(...r.pts);
   GPXF.push({ id, name: name || "gpx " + id, on: 1, b: [x0, y0, x1, y1] });
   gpxList();
-  fit(x0, y0, x1, y1);
-}
-
-async function gpxFiles(fl) {
-  const dat = $("gd").checked ? CRSUI.sel().d : "";
-  for (const f of fl) {
-    if (!/\.(gpx|xml)$/i.test(f.name)) continue;
-    addLines(gpx(await f.text(), dat), f.name);
-  }
+  if (!nofit) fit(x0, y0, x1, y1);
 }
 
 $("gf").onchange = async (e) => {
@@ -410,7 +402,19 @@ function pane(n) {
   $("pane").classList.toggle("wide", n == "sc");
   if (n) uiPush();
   else if (!sheetOn) uiPop();
-  for (const s of ["bg", "dt", "st", "hl", "sr", "vl", "sc", "fd"])
+  for (const s of [
+    "bg",
+    "dt",
+    "st",
+    "hl",
+    "sr",
+    "vl",
+    "sc",
+    "fd",
+    "mp",
+    "sv",
+    "ov",
+  ])
     $("p" + s).hidden = s != n;
   if (n == "sr") {
     const i = $("psr").querySelector("input");
@@ -419,6 +423,8 @@ function pane(n) {
   if (n == "vl") rvl();
   if (n == "sc") rscript();
   if (n == "fd") rfind();
+  if (n == "mp") mpOpen();
+  if (n == "ov") ovOpen();
 }
 
 async function gpxFiles(fl) {

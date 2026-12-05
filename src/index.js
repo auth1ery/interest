@@ -55,6 +55,7 @@ export default {
     const web = env.OSM_WEB || WEB;
     const api = env.OSM_API || API;
     const tiles = env.OSM_TILES || TILES;
+    const ovu = env.OVERPASS_URL || "https://overpass-api.de/api/interpreter";
     const cf = req.cf || {};
     const ll =
       cf.latitude && cf.longitude ? [+cf.latitude, +cf.longitude] : null;
@@ -71,6 +72,8 @@ export default {
       ver: VER,
       built: BUILT,
       rb: env.ROLLBAR_TOKEN || "",
+      mt: env.MAPILLARY_TOKEN || "",
+      op: ovu,
     }).replace(/</g, "\\u003c");
     const body = template.replace("__CFG__", () => cfg);
 
@@ -93,7 +96,8 @@ export default {
       "script-src 'self'",
       "style-src 'self'",
       "img-src 'self' https: data:",
-      `connect-src 'self' ${new URL(api).origin} ${new URL(web).origin} https://nominatim.openstreetmap.org https://taginfo.openstreetmap.org https://api.rollbar.com https://osmlab.github.io`,
+      "media-src 'self' blob: https:",
+      `connect-src 'self' ${new URL(api).origin} ${new URL(web).origin} ${new URL(ovu).origin} https://graph.mapillary.com https://nominatim.openstreetmap.org https://taginfo.openstreetmap.org https://api.rollbar.com https://osmlab.github.io`,
       "manifest-src 'self'",
       "worker-src 'self'",
       "base-uri 'none'",

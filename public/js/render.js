@@ -514,34 +514,6 @@ function traces(S, ox, oy) {
   });
 }
 
-function gpxl(S, ox, oy) {
-  const x0 = V.x - CW / 2 / S,
-    x1 = V.x + CW / 2 / S,
-    y0 = V.y - CH / 2 / S,
-    y1 = V.y + CH / 2 / S;
-  g.strokeStyle = dm ? "#0ff" : "#00c";
-  g.lineWidth = 2;
-  g.beginPath();
-  for (const l of lines) {
-    const b = l.b;
-    if (b[2] < x0 || b[0] > x1 || b[3] < y0 || b[1] > y1) continue;
-    const a = l.a;
-    let lx = -1e9,
-      ly = -1e9;
-    for (let i = 0; i < a.length; i += 2) {
-      const x = a[i] * S + ox,
-        y = a[i + 1] * S + oy;
-      if (i && i < a.length - 2 && Math.abs(x - lx) + Math.abs(y - ly) < 1.5)
-        continue;
-      if (i) g.lineTo(x, y);
-      else g.moveTo(x, y);
-      lx = x;
-      ly = y;
-    }
-  }
-  g.stroke();
-}
-
 function over(S, ox, oy) {
   g.strokeStyle = g.fillStyle = "#f0f";
   const o = selo();
@@ -637,17 +609,3 @@ function over(S, ox, oy) {
 const mpp = () =>
   (40075016.686 * Math.cos((LAT(V.y) * Math.PI) / 180)) /
   (256 * Math.pow(2, V.z));
-
-function scalebar() {
-  const m = mpp(),
-    t = m * 100,
-    p = Math.pow(10, Math.floor(Math.log10(t)));
-  const nice = [1, 2, 5, 10].reduce((a, k) => (k * p <= t ? k * p : a), p),
-    w = nice / m;
-  g.fillStyle = dm ? "#fff" : "#000";
-  g.fillRect(10, CH - 12, w, 2);
-  g.fillRect(10, CH - 16, 1, 6);
-  g.fillRect(10 + w, CH - 16, 1, 6);
-  g.font = "11px monospace";
-  g.fillText(fm(nice), 14, CH - 20);
-}

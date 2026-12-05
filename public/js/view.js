@@ -66,6 +66,7 @@ function paint() {
   }
   labels(S, ox, oy);
   if (L.n) nts(S, ox, oy);
+  svDraw(S, ox, oy);
   diffDraw(S, ox, oy);
   over(S, ox, oy);
   gpsDraw(S, ox, oy);

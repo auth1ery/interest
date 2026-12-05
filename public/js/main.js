@@ -109,6 +109,7 @@ const acts = {
   },
   palette: () => palOpen(),
   measure: measToggle,
+  mpt: mpToggle,
 };
 
 document.addEventListener("click", (e) => {

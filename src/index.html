@@ -84,6 +84,9 @@
         ><button data-a="gps">gps</button> <button data-a="pane:bg">bg</button
         ><button data-a="pane:dt">data</button
         ><button data-a="pane:hl">help</button>
+        <button data-a="pane:mp">music</button
+        ><button data-a="pane:sv">street</button
+        ><button data-a="pane:ov">overpass</button>
       </div>
       <div id="pane" hidden>
         <button data-a="pane:">close</button>
@@ -146,6 +149,9 @@
           ><button data-a="note">new note</button><br />
           <button data-a="pane:dt">map data</button
           ><button data-a="pane:hl">help</button><br />
+          <button data-a="pane:mp">music</button
+          ><button data-a="pane:sv">street</button
+          ><button data-a="pane:ov">overpass</button><br />
           <button data-a="install" id="pwa-install" hidden>
             install as app
           </button>
@@ -250,6 +256,9 @@ made with love by <a href="https://cloudlull.fyi">cloudlull collective</a>.
         <div id="psr" hidden></div>
         <div id="pvl" hidden></div>
         <div id="psc" hidden></div>
+        <div id="pmp" hidden></div>
+        <div id="psv" hidden></div>
+        <div id="pov" hidden></div>
       </div>
       <div id="pk" hidden></div>
     </div>
@@ -262,11 +271,13 @@ made with love by <a href="https://cloudlull.fyi">cloudlull collective</a>.
       ><button data-a="save">save! (0)</button>
     </div>
     <div id="foot">
+      <!--- hahahahahahahaha feet-->
       <span id="zl"></span> | <span id="co"></span> | <span id="at"></span> |
       <span id="zs"></span> <span id="net" hidden>offline</span>
       <div id="pfd" hidden></div>
       <span id="ds"></span>
       <span id="vf" data-a="pane:vl" hidden></span>
+      <span id="mpb" data-a="mpt" hidden></span>
       <span id="st"></span>
     </div>
     <div id="ac" hidden></div>
@@ -320,6 +331,9 @@ made with love by <a href="https://cloudlull.fyi">cloudlull collective</a>.
     <script defer src="/js/imagery.js"></script>
     <script defer src="/js/find.js"></script>
     <script defer src="/js/gps.js"></script>
+    <script defer src="/js/player.js"></script>
+    <script defer src="/js/overpass.js"></script>
+    <script defer src="/js/streetview.js"></script>
     <script defer src="/js/main.js"></script>
   </body>
 </html>

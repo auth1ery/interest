@@ -10,6 +10,7 @@ routes = [
 
 [vars]
 OSM_CLIENT_ID = "93TsQchyUt4mZKvFkyJuugYyfvMuISZzO9eZvQfsrp4"
+OVERPASS_URL = "https://overpass-api.de/api/interpreter"
 
 [assets]
 directory = "./public"
