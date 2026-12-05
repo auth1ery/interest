@@ -104,6 +104,8 @@
           <label><input type="checkbox" id="lt" />public gps traces</label
           ><br />
           <label><input type="checkbox" id="wf" />wireframe</label><br />
+          <label><input type="checkbox" id="tc" />send error reports</label
+          ><br />
           <button data-a="reload">reload</button>
           <hr />
           gpx <input type="file" id="gf" accept=".gpx,.xml" multiple /><br />
@@ -231,6 +233,8 @@ made with love by <a href="https://cloudlull.fyi">cloudlull collective</a>.
       >interest needs javascript. why do you even have javascript
       off?????</noscript
     >
+    <!-- init scripts -->
+    <script defer src="/js/telemetry.js"></script>
     <script defer src="/js/util.js"></script>
     <script defer src="/crs/core.js"></script>
     <script defer src="/crs/index.js"></script>

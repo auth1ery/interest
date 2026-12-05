@@ -210,6 +210,12 @@
   #toast {
     bottom: calc(6.5em + env(safe-area-inset-bottom));
   }
+  #tm {
+    left: 0.5em;
+    right: 0.5em;
+    width: auto;
+    bottom: calc(4.5em + env(safe-area-inset-bottom));
+  }
   #pane.wide {
     width: auto;
     max-width: none;

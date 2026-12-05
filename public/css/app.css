@@ -235,3 +235,17 @@ details > div {
 #pall small {
   opacity: 0.7;
 }
+#tm {
+  position: fixed;
+  right: 0.5em;
+  bottom: 3em;
+  z-index: 25;
+  width: 22em;
+  max-width: calc(100vw - 1em);
+  padding: 0.4em 0.6em;
+  border: 1px solid;
+  box-sizing: border-box;
+}
+#tm p {
+  margin: 0.3em 0;
+}

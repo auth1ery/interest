@@ -70,6 +70,7 @@ export default {
       tiles,
       ver: VER,
       built: BUILT,
+      rb: env.ROLLBAR_TOKEN || "",
     }).replace(/</g, "\\u003c");
     const body = template.replace("__CFG__", () => cfg);
 
@@ -92,7 +93,7 @@ export default {
       "script-src 'self'",
       "style-src 'self'",
       "img-src 'self' https: data:",
-      `connect-src 'self' ${new URL(api).origin} ${new URL(web).origin} https://nominatim.openstreetmap.org https://taginfo.openstreetmap.org`,
+      `connect-src 'self' ${new URL(api).origin} ${new URL(web).origin} https://nominatim.openstreetmap.org https://taginfo.openstreetmap.org https://api.rollbar.com`,
       "manifest-src 'self'",
       "worker-src 'self'",
       "base-uri 'none'",
