@@ -105,6 +105,7 @@ async function nact(n, a, text) {
     );
     notes.set(m.id, m);
     select("o", m.id, m);
+    return m;
   } catch (x) {
     msg("note action failed: " + x.message);
   }

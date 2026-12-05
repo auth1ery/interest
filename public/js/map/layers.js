@@ -414,6 +414,7 @@ function pane(n) {
     "mp",
     "sv",
     "ov",
+    "ml",
   ])
     $("p" + s).hidden = s != n;
   if (n == "sr") {
@@ -425,6 +426,7 @@ function pane(n) {
   if (n == "fd") rfind();
   if (n == "mp") mpOpen();
   if (n == "ov") ovOpen();
+  if (n == "ml") mlOpen();
 }
 
 async function gpxFiles(fl) {

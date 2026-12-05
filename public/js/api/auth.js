@@ -62,6 +62,7 @@ function logout() {
   localStorage.removeItem("tk");
   localStorage.removeItem("un");
   showUser();
+  mlClear();
 }
 
 function showUser() {
@@ -122,6 +123,7 @@ async function oauthReturn() {
     localStorage.removeItem("ps");
     await whoami();
     msg("logged in");
+    mlStart();
   } catch (x) {
     msg("login failed: " + x.message);
   }

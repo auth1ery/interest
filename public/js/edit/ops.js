@@ -718,7 +718,7 @@ function connectDrop(n, x, y) {
   }
 }
 
-let UNITS = localStorage.getItem("un") == "i" ? "i" : "m";
+let UNITS = localStorage.getItem("ut") == "i" ? "i" : "m";
 
 const fm = (m) => {
   if (UNITS == "i") {

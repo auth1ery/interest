@@ -16,7 +16,7 @@
   along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-const CACHE = "interest-shell-v1";
+const CACHE = "interest-shell-v2";
 const TILES = "interest-tiles-v1";
 const MAX_TILES = 700;
 const TILE_HOSTS = [

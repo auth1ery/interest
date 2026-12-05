@@ -55,7 +55,7 @@ const acts = {
   },
   units: () => {
     UNITS = UNITS == "m" ? "i" : "m";
-    localStorage.setItem("un", UNITS);
+    localStorage.setItem("ut", UNITS);
     msg("units: " + (UNITS == "m" ? "metric" : "imperial"), true);
     draw();
     rsel();
@@ -372,7 +372,7 @@ oauthReturn();
 
 hashObj();
 
-if (tok) whoami();
+if (tok) whoami().then(mlStart, mlStart);
 
 READY = 1;
 

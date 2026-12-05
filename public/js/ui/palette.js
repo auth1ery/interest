@@ -104,6 +104,7 @@ function palCmds() {
   add("data panel", "f", () => openPane("dt"));
   add("help", "h", () => openPane("hl"));
   add("menu", "", () => openPane("st"));
+  add("mailman: inbox", "", () => openPane("ml"));
   add("cycle theme (auto, light, dark)", "", acts.theme);
   add(tok ? "logout" : "login", "", acts.login);
   add("imagery: reload tiles", "", tilesRetry);

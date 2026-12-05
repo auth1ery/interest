@@ -269,9 +269,18 @@ details > div {
 #fdr div {
   padding: 0.1em 0;
 }
-#mpb {
+#mpb,
+#mlb {
   cursor: pointer;
   text-decoration: underline;
+}
+.mlt {
+  border-top: 1px dashed;
+  margin-top: 0.4em;
+  padding-top: 0.2em;
+}
+.mlt pre {
+  white-space: pre-wrap;
 }
 #psv img {
   width: 100%;
