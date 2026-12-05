@@ -20,7 +20,7 @@
 
 (function () {
   var KEY = "tm";
-  var SRC = "/js/rollbar.min.js";
+  var SRC = "/js/vendor/rollbar.min.js";
   var cfg = {};
   try {
     cfg = JSON.parse(document.getElementById("cfg").textContent);

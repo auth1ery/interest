@@ -20,4 +20,4 @@ What is sent: the error message and stack trace, your browser and screen size, t
 
 What is not sent: your ip address, your osm login or username, or session recordings. Nothing is collected beyond errors.
 
-The rollbar SDK is self-hosted at `public/js/rollbar.min.js`. Token is on the actual site's secrets.
+The rollbar SDK is self-hosted at `public/js/vendor/rollbar.min.js`. Token is on the actual site's secrets.
