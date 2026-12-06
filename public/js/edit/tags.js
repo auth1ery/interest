@@ -286,6 +286,10 @@ const remember = (p) => {
 };
 
 function geomOf(o) {
+  // what the user chose in the mobile + menu wins over guessing from the shape
+  if (o.mt == "point") return "p";
+  if (o.mt == "line") return "l";
+  if (o.mt == "area") return "a";
   if (sel.t == "r") return "ra";
   if (sel.t == "n") return inWaysList(o.id).length ? "v" : "p";
   return o.n.length > 3 && o.n[0] == o.n[o.n.length - 1] ? "al" : "l";

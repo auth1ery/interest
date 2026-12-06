@@ -150,6 +150,7 @@ function select(t, id, o, at) {
     p &&
     p.st == 2 &&
     !has(p.t) &&
+    p.mt != "point" &&
     !(t == "n" && id == p.id) &&
     !inWaysList(p.id).length
   ) {

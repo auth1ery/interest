@@ -135,13 +135,75 @@ function ensureVisible() {
 
 // ---- + button (crosshair) --------------------------------------------
 
-function plus() {
+// the type chosen in the + menu sticks to the object it was drawn with, so
+// the preset picker does not have to guess point/line/area from the shape.
+function setMT(o, mode) {
+  if (!o) return;
+  if (mode == "auto") delete o.mt;
+  else o.mt = mode;
+}
+
+// the + mode a node was drawn with. remembered on the node so tapping + again
+// keeps drawing the same kind of thing instead of asking the menu every time.
+function setPM(n, mode) {
+  if (n) n.pm = mode;
+}
+
+// tapping + asks what is being mapped instead of guessing from the selection
+function plusMenu() {
+  if (!need()) return;
+  if (!MOB()) {
+    plus("auto");
+    return;
+  }
+  popup([
+    ["auto (detect from the drawing)", () => plus("auto")],
+    ["point", () => plus("point")],
+    ["line", () => plus("line")],
+    ["area", () => plus("area")],
+  ]);
+}
+
+function plus(mode) {
+  if (!mode) {
+    // still on a node drawn with +: keep drawing instead of asking again
+    const p = sel && sel.t == "n" ? selo() : null;
+    if (p && p.pm) {
+      plus(p.pm);
+      return;
+    }
+    plusMenu();
+    return;
+  }
   if (!need()) return;
   const [u, v] = s2u(CW / 2, CH / 2),
     o = selo();
+
+  // a point is a point: do not extend a line or insert a node into one
+  if (mode == "point") {
+    const p = hit(CW / 2, CH / 2, 0, undefined, 1);
+    if (p && p.k == "n") {
+      select("n", p.o.id);
+      setMT(p.o, "point");
+      setPM(p.o, "point");
+      buzz();
+      return;
+    }
+    begin();
+    const n = place(u, v, null);
+    setMT(n, "point");
+    setPM(n, "point");
+    changed();
+    select("n", n.id);
+    buzz();
+    return;
+  }
+
   if (sel && sel.t == "w" && o && sel.at) {
     begin();
     const n = place(sel.at[0], sel.at[1], nearSeg(o, sel.at[0], sel.at[1]));
+    setMT(o, mode);
+    setPM(n, mode);
     changed();
     select("n", n.id);
     buzz();
@@ -151,8 +213,10 @@ function plus() {
   const h = hit(CW / 2, CH / 2, 0, on ? o.id : undefined, 1);
   if (on) {
     const e = endWay(o),
-      free = !inWaysList(o.id).length;
-    if (e || free) {
+      used = inWaysList(o.id).length;
+    // line and area continue from an existing node even when it is not an end,
+    // by branching a new way off it
+    if (e || !used || mode != "auto") {
       begin();
       const n = place(u, v, h);
       if (e) {
@@ -160,11 +224,14 @@ function plus() {
         if (e.start) e.w.n.unshift(n.id);
         else e.w.n.push(n.id);
         touch(e.w);
+        setMT(e.w, mode);
       } else {
         const wid = nid--;
         rec("w", wid);
         ways.set(wid, { id: wid, v: 0, n: [o.id, n.id], t: {}, st: 2 });
+        setMT(ways.get(wid), mode);
       }
+      setPM(n, mode);
       BV++;
       changed();
       select("n", n.id);
@@ -174,10 +241,12 @@ function plus() {
   }
   if (h && h.k == "n") {
     select("n", h.o.id);
+    setPM(h.o, mode);
     return;
   }
   begin();
   const n = place(u, v, h);
+  setPM(n, mode);
   changed();
   select("n", n.id);
   buzz();
