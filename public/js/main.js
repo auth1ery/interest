@@ -284,6 +284,8 @@ addEventListener("keydown", (e) => {
     if (draft.length || MS.size > 1 || sel) e.preventDefault();
     if (draft.length) {
       draft.pop();
+      // keep the draft and its "continue this line" anchor in sync
+      if (!draft.length) draft.cont = null;
       draw();
     } else if (MS.size > 1) delAll();
     else del();

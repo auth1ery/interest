@@ -123,8 +123,17 @@ function hit(x, y, tn, ex, all) {
 
 const selo = () => {
   if (!sel) return null;
+  // relations are stored by id too. select("r", id) is how every caller that
+  // finds a relation (member lists, search, find, the validator) selects one,
+  // so reading only sel.o left those selections empty.
   const o =
-    sel.t == "n" ? nodes.get(sel.id) : sel.t == "w" ? ways.get(sel.id) : sel.o;
+    sel.t == "n"
+      ? nodes.get(sel.id)
+      : sel.t == "w"
+        ? ways.get(sel.id)
+        : sel.t == "r"
+          ? rels.get(sel.id)
+          : sel.o;
   return o && o.st != 3 ? o : null;
 };
 
@@ -291,6 +300,9 @@ function touch(o) {
 function undo() {
   if (draft.length) {
     draft.pop();
+    // an empty draft has nothing left to continue from: leaving cont set made
+    // finish() skip the first point of the next line
+    if (!draft.length) draft.cont = null;
     draw();
     return;
   }
@@ -429,6 +441,13 @@ function drawHit(h, S, ox, oy) {
 
 function hover(e) {
   if (moveObj) return;
+  // the measure tool needs the same pointer moves to draw its rubber band.
+  // measMove() existed but nothing called it, so the preview never followed
+  // the cursor.
+  if (MEAS.on) {
+    measMove(e);
+    return;
+  }
   const x = e.offsetX,
     y = e.offsetY;
   if (tool == "way" || tool == "area" || tool == "node") {
@@ -602,6 +621,16 @@ function finish(closed) {
     return;
   }
   if (!need()) return;
+  // the way being continued can be gone (another tab, a reloaded draft, the
+  // validator jumping away). fail before anything is created or snapped.
+  if (cont && !ways.get(cont.w.id)) {
+    draft = [];
+    hov = null;
+    hk = "";
+    draw();
+    msg("the line you were continuing is gone");
+    return;
+  }
   const ids = pts.map((p) => p.n || nid--),
     wid = cont ? cont.w.id : nid--,
     sl = [["w", wid]];

@@ -120,6 +120,9 @@ function measOff() {
   MEAS.done = 0;
   MEAS.closed = 0;
   hov = null;
+  // measMove() drove hover() while measuring, so the cached hit key can be
+  // stale; clearing it makes the next hover redraw the highlight.
+  hk = "";
   c.style.cursor = "";
   msg("measure off", 1);
   rsel();

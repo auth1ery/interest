@@ -687,37 +687,6 @@ function square() {
   changed();
 }
 
-function connectDrop(n, x, y) {
-  const h = hit(x, y, 0, n.id);
-  if (!h) return;
-  if (h.k == "s") {
-    const w = h.o;
-    rec("w", w.id);
-    w.n.splice(h.i + 1, 0, n.id);
-    touch(w);
-    n.x = h.x;
-    n.y = h.y;
-    setLL(n);
-    touch(n);
-    BV++;
-  } else if (h.k == "n" && n.st == 2 && !has(n.t)) {
-    const t = h.o,
-      mine = [...ways.values()].filter((w) => w.st != 3 && w.n.includes(n.id));
-    for (const w of mine) {
-      const i = w.n.indexOf(n.id);
-      if (w.n[i - 1] == t.id || w.n[i + 1] == t.id) return;
-    }
-    for (const w of mine) {
-      rec("w", w.id);
-      w.n = w.n.map((i) => (i == n.id ? t.id : i));
-      touch(w);
-    }
-    nodes.delete(n.id);
-    BV++;
-    if (sel && sel.t == "n" && sel.id == n.id) select("n", t.id);
-  }
-}
-
 let UNITS = localStorage.getItem("ut") == "i" ? "i" : "m";
 
 const fm = (m) => {

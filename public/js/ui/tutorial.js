@@ -35,6 +35,7 @@ const TUT = {
   marks: {},
   at: 0,
   starting: 0,
+  cancel: 0,
 };
 
 const TUTKEY = "tut:done",
@@ -1114,9 +1115,18 @@ function tutPutBack() {
   c.style.cursor = tool == "sel" ? "" : "crosshair";
 }
 
+// nothing has been installed or snapshotted yet, so standing down is just a
+// matter of dropping the flag and the box tutBuild made
+function tutAbort() {
+  TUT.starting = 0;
+  TUT.cancel = 0;
+  if (TUT.box) TUT.box.hidden = true;
+}
+
 async function tutStart(ch, i) {
   if (TUT.on || TUT.starting) return;
   TUT.starting = 1;
+  TUT.cancel = 0;
   tutBuild();
   tutDoneLoad();
   if (!draftLoaded) {
@@ -1124,11 +1134,13 @@ async function tutStart(ch, i) {
       await loadDraft();
     } catch (e) {}
   }
+  if (TUT.cancel) return tutAbort();
   if (pending()) {
     try {
       await saveDraftNow();
     } catch (e) {}
   }
+  if (TUT.cancel) return tutAbort();
   tutInstall();
   tutSnapshot();
   tutPractice();
@@ -1156,7 +1168,13 @@ function tutOpen() {
 }
 
 function tutQuit() {
-  if (!TUT.on) return;
+  if (!TUT.on) {
+    // pressed while the draft was still loading: tell tutStart to stand down,
+    // otherwise it finished the start and turned the tutorial on anyway
+    if (TUT.starting) TUT.cancel = 1;
+    if (TUT.offer) TUT.offer.hidden = true;
+    return;
+  }
   if (TUT.offer) TUT.offer.hidden = true;
   TUT.on = 0;
   clearInterval(TUT.timer);

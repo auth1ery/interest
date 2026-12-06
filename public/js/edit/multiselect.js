@@ -427,7 +427,12 @@ $("mw").addEventListener(
     )
       return;
     e.stopImmediatePropagation();
-    c.setPointerCapture(e.pointerId);
+    // same guard as the pan/drag handlers in input.js: capture can throw when
+    // the pointer is already gone, and an uncaught throw here left the click
+    // swallowed with no lasso and no selection at all.
+    try {
+      c.setPointerCapture(e.pointerId);
+    } catch (x) {}
     lasso = {
       id: e.pointerId,
       x: e.offsetX,

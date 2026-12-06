@@ -175,6 +175,8 @@ c.addEventListener("pointerleave", (e) => {
     mouse = null;
     hov = null;
     hk = "";
+    // do not leave the measure rubber band hanging where the cursor left
+    if (MEAS.on && !MEAS.done) MEAS.cur = null;
     draw();
   }
 });

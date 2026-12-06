@@ -58,6 +58,12 @@ async function loadNotes() {
 }
 
 async function postNote(text) {
+  // selecting anything, reloading or leaving the note tool clears pnote while
+  // the note sheet can still be open. posting then used to throw.
+  if (!pnote) {
+    msg("pick a spot on the map first");
+    return;
+  }
   text = text.trim();
   if (!text) {
     msg("empty note");

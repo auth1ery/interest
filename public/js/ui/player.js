@@ -285,7 +285,13 @@ function mpOpen() {
 
 function mpInit() {
   const d = $("pmp"),
-    btn = (t, f, id) => el("button", { textContent: t, onclick: f, id }),
+    // only the play button has an id. passing id: undefined to el() made
+    // Object.assign write the string "undefined" as an id on the others.
+    btn = (t, f, id) => {
+      const b = el("button", { textContent: t, onclick: f });
+      if (id) b.id = id;
+      return b;
+    },
     fi = el("input", {
       type: "file",
       accept: "audio/*,.mp3,.ogg,.opus,.flac,.wav,.m4a,.aac",

@@ -119,14 +119,3 @@ async function search(s, r) {
     r.textContent = "search failed";
   }
 }
-
-function locate() {
-  if (!navigator.geolocation) {
-    msg("no geolocation");
-    return;
-  }
-  navigator.geolocation.getCurrentPosition(
-    (p) => jump(p.coords.latitude, p.coords.longitude, Math.max(V.z, 17)),
-    (x) => msg("locate failed: " + x.message),
-  );
-}
