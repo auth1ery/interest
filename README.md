@@ -8,6 +8,14 @@
 - Simple as iD to use, complex as JOSM if needed (and fast!).
 - Includes unique and useful advanced features such as line and area autocomplete, and datum/coordinate reference system (CRS) switching!
 
+## AI Disclosure
+
+This project is not vibe-coded.
+
+We use AI for help with debugging complex problems, not to code this entire project.
+
+We still believe in humans.
+
 ## Licenses
 
 This entire project is licensed under the GNU General Public License, version 3. Some CSS is from CC0-1.0 <https://creativecommons.org/publicdomain/zero/1.0/legalcode>, used from sites like <https://lore.kernel.org>. (see <https://lore.kernel.org/all/216dark.css?6acd7480>)
