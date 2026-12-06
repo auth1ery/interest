@@ -250,10 +250,9 @@ PANELS.push({
     }
     b.append(
       el("button", { textContent: "clear", onclick: measClear }),
-      el("button", {
-        textContent: "copy",
-        onclick: () => navigator.clipboard.writeText(measText()),
-      }),
+      // copyText() reports when the clipboard is refused; writeText() alone
+      // rejected silently and threw an unhandled rejection
+      el("button", { textContent: "copy", onclick: () => copyText(measText()) }),
       el("button", { textContent: "exit", onclick: measOff }),
     );
   },

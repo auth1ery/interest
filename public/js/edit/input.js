@@ -255,6 +255,12 @@ c.addEventListener("lostpointercapture", pup);
 // alt-tab or a system dialog mid drag: forget everything
 addEventListener("blur", () => {
   if (drag) clearTimeout(drag.lp);
+  // the drag itself already moved nodes, it just never got its pointerup.
+  // commit it here so the counters, diffs and the draft see the new positions
+  if (drag && drag.mv && drag.sn) {
+    BV++;
+    changed();
+  }
   drag = null;
   pinch = null;
   ptr.clear();

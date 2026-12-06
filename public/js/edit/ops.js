@@ -278,6 +278,10 @@ function ops() {
   const o = selo(),
     r = [];
   if (!o || sel.t == "o") return r;
+  const rv =
+    o.st && revertWhy(sel.t, o.id).ok
+      ? [["revert changes", () => revert(sel.t, o.id)]]
+      : [];
   if (sel.t == "r") {
     r.push(["zoom to", zoomSel], ["copy tags", copyTags]);
     if (clip)
@@ -285,7 +289,7 @@ function ops() {
         ["paste tags", pasteTags],
         ["paste missing tags", () => pasteTags(1)],
       );
-    r.push(["delete relation", del]);
+    r.push(...rv, ["delete relation", del]);
     return r;
   }
   if (sel.t == "n") {
@@ -324,7 +328,7 @@ function ops() {
     );
   r.push(["copy geometry", copyGeom]);
   if (gclip) r.push(["paste geometry here", pasteGeom]);
-  r.push(["delete", del]);
+  r.push(...rv, ["delete", del]);
   return r;
 }
 
@@ -528,6 +532,10 @@ function straighten() {
     msg("needs an open way with 3+ nodes");
     return;
   }
+  if (ids.some((i) => !nodes.get(i))) {
+    msg("load the whole way first");
+    return;
+  }
   const a = nodes.get(ids[0]),
     b = nodes.get(ids[ids.length - 1]);
   const dx = b.x - a.x,
@@ -568,8 +576,18 @@ function straighten() {
 function circularize() {
   const w = selo();
   if (!w || sel.t != "w" || !need()) return;
+  // an open way would silently lose its last node (it is cut off below), and
+  // less than three corners cannot describe a circle at all
+  if (w.n.length < 4 || w.n[0] != w.n[w.n.length - 1]) {
+    msg("needs a closed way with 3+ nodes");
+    return;
+  }
   const ns = w.n.slice(0, -1).map((i) => nodes.get(i)),
     N = ns.length;
+  if (ns.some((n) => !n)) {
+    msg("load the whole way first");
+    return;
+  }
   let cx = 0,
     cy = 0;
   ns.forEach((n) => {
@@ -616,9 +634,19 @@ function circularize() {
 function square() {
   const w = selo();
   if (!w || sel.t != "w" || !need()) return;
+  // squaring an open way would treat its two ends as neighbours and leave the
+  // last node behind, so require a closed ring like the menu does
+  if (w.n.length < 5 || w.n[0] != w.n[w.n.length - 1]) {
+    msg("needs a closed way with 4+ nodes");
+    return;
+  }
   const ids = w.n.slice(0, -1),
     ns = ids.map((i) => nodes.get(i)),
     N = ns.length;
+  if (ns.some((n) => !n)) {
+    msg("load the whole way first");
+    return;
+  }
   if (N < 4) {
     msg("needs 4+ nodes");
     return;

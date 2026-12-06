@@ -74,13 +74,17 @@ const tagLines = (r) =>
 
 function objDiff(k, o) {
   const b = DIFF.base.get(k + o.id),
+    // false marks a base version that could not be fetched. it is not a base,
+    // so it must not be read as "the tags did not change"
+    miss = b === false,
     r = {
       k,
       o,
       st: o.st,
       tags: [],
       geo: "",
-      known: o.st != 1 || b !== undefined,
+      miss,
+      known: o.st != 1 || (b !== undefined && !miss),
     };
   if (o.st == 2) r.tags = tagDiff({}, o.t);
   else if (o.st == 3) r.tags = tagDiff(o.t, {});
@@ -155,7 +159,15 @@ function diffGo(r) {
 
 async function diffPrefetch(rows) {
   if (DIFF.busy) return;
-  const todo = rows.filter((r) => !r.known && r.o.id > 0).slice(0, 30);
+  const todo = rows
+    .filter(
+      (r) =>
+        !r.miss &&
+        r.o.id > 0 &&
+        (!r.known ||
+          (r.o.st == 3 && DIFF.base.get(r.k + r.o.id) === undefined)),
+    )
+    .slice(0, 30);
   if (!todo.length) return;
   DIFF.busy = 1;
   try {
@@ -180,9 +192,9 @@ function rdiffFill(box) {
     sym = ["", "~", "+", "-"];
   diffPrefetch(rows);
   rows.slice(0, 80).forEach((r) => {
-    const o = r.o;
-    box.append(
-      el(
+    const o = r.o,
+      rv = revertWhy(r.k, o.id),
+      row = el(
         "div",
         { className: cls[r.st] },
         el("button", { textContent: "go", onclick: () => diffGo(r) }),
@@ -194,9 +206,21 @@ function rdiffFill(box) {
           o.id +
           (o.t.name ? ' "' + o.t.name + '"' : "") +
           (r.geo ? ", " + r.geo : "") +
-          (r.known ? "" : " (loading)"),
-      ),
-    );
+          (r.known
+            ? ""
+            : r.miss
+              ? " (base version not available)"
+              : " (loading)"),
+        " ",
+        el("button", {
+          textContent: "revert",
+          disabled: !rv.ok,
+          title: rv.ok ? "" : rv.why,
+          onclick: () => revert(r.k, o.id),
+        }),
+      );
+    if (!rv.ok) row.append(" ", el("small", { textContent: rv.why }));
+    box.append(row);
     tagLines(r.tags)
       .slice(0, 12)
       .forEach((t) =>

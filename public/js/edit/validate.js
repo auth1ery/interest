@@ -84,7 +84,7 @@ function cellsOf(a, b, cell) {
     tmy = (dy > 0 ? cy + 1 - fy0 : fy0 - cy) * tdy;
   const r = [cx + ":" + cy];
   let steps = 0;
-  while ((cx !== ex || cy !== ey) && steps++ < 512) {
+  while ((cx !== ex || cy !== ey) && steps++ < 1024) {
     if (Math.abs(tmx - tmy) < 1e-9) {
       r.push(cx + sx + ":" + cy, cx + ":" + (cy + sy));
       tmx += tdx;
@@ -100,6 +100,10 @@ function cellsOf(a, b, cell) {
     }
     r.push(cx + ":" + cy);
   }
+  // running out of steps means the walk stopped somewhere in the middle: the
+  // list is incomplete, so call it unwalkable and let the caller compare the
+  // segment with everything instead of trusting a partial set of cells
+  if (cx !== ex || cy !== ey) return null;
   return r;
 }
 
@@ -315,17 +319,39 @@ function validate(all) {
     }
   }
   const dc = 0.1 / mpu(LAT(V.y)),
-    dk = new Map(),
+    dc2 = dc * dc,
+    dk = new Map(), // floor cell -> clusters whose first node sits in it
+    dcls = [],
     usedN = new Set();
   ws.forEach((w) => w.n.forEach((i) => usedN.add(i)));
+  // floor cells plus a distance test: rounding to one cell missed pairs that
+  // sat a few centimetres apart on opposite sides of a cell boundary
   nodes.forEach((n) => {
     if (n.st == 3 || !(usedN.has(n.id) || has(n.t))) return;
-    const key = Math.round(n.x / dc) + ":" + Math.round(n.y / dc),
-      l = dk.get(key);
-    if (l) l.push(n);
-    else dk.set(key, [n]);
+    const cx = Math.floor(n.x / dc),
+      cy = Math.floor(n.y / dc);
+    let cl = null;
+    for (let x = cx - 1; x <= cx + 1 && !cl; x++)
+      for (let y = cy - 1; y <= cy + 1 && !cl; y++) {
+        const l = dk.get(x + ":" + y);
+        if (!l) continue;
+        for (const c of l)
+          if ((c[0].x - n.x) ** 2 + (c[0].y - n.y) ** 2 <= dc2) {
+            cl = c;
+            break;
+          }
+      }
+    if (cl) cl.push(n);
+    else {
+      cl = [n];
+      dcls.push(cl);
+      const k = cx + ":" + cy,
+        l = dk.get(k);
+      if (l) l.push(cl);
+      else dk.set(k, [cl]);
+    }
   });
-  for (const l of dk.values()) {
+  for (const l of dcls) {
     if (out.length >= CAP) break;
     if (l.length < 2 || (!all && !l.some((n) => n.st))) continue;
     out.push({

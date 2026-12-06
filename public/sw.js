@@ -89,9 +89,14 @@ function networkFirst(req, key, ms) {
     fetch(req)
       .then(async (res) => {
         clearTimeout(timer);
-        if (res.ok && req.method == "GET") {
+        // 200 only: a 206 range response cannot be stored, and put() would
+        // reject on it
+        if (res.status == 200 && req.method == "GET") {
           const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(key || req, copy));
+          caches
+            .open(CACHE)
+            .then((c) => c.put(key || req, copy))
+            .catch(() => {});
         }
         if (!settled) {
           settled = true;
@@ -150,6 +155,9 @@ self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method != "GET") return;
   const u = new URL(req.url);
+  // blob: urls (mapillary images, camera photos, mp3 radio) cannot be cached
+  // by the cache api and are not requests for this origin's files
+  if (u.protocol != "https:" && u.protocol != "http:") return;
 
   if (TILE_HOSTS.includes(u.hostname)) {
     e.respondWith(tile(req));

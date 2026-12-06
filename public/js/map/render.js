@@ -39,6 +39,27 @@ const tc = new Map();
 
 let tileRetryT = 0;
 
+// one timer serves every failed tile. a tile that errored later than the one
+// that set the timer is still inside its own backoff and would otherwise stay
+// blank forever with no timer left, so run the timer again for the next one.
+function tileRetrySoon(ms) {
+  if (tileRetryT) return;
+  tileRetryT = setTimeout(() => {
+    tileRetryT = 0;
+    draw();
+    let next = 0;
+    for (const t of tc.values())
+      if (t.ld == -1 && t.errN < 4) {
+        const w =
+          4000 * Math.pow(2, Math.min(t.errN - 1, 4)) +
+          100 -
+          (Date.now() - t.et);
+        if (!next || w < next) next = Math.max(100, w);
+      }
+    if (next) tileRetrySoon(next);
+  }, ms);
+}
+
 function tcEvict(k) {
   const t = tc.get(k);
   if (!t) return;
@@ -153,12 +174,7 @@ function tile(z, x, y, s = src) {
     t.errN = (t.errN || 0) + 1;
     if (t.errN < 4 && (typeof navigator === "undefined" || navigator.onLine)) {
       const wait = 4000 * Math.pow(2, Math.min(t.errN - 1, 4)) + 100;
-      if (!tileRetryT) {
-        tileRetryT = setTimeout(() => {
-          tileRetryT = 0;
-          draw();
-        }, wait);
-      }
+      tileRetrySoon(wait);
     }
   };
   t.src = tileUrl(z, x, y, s);

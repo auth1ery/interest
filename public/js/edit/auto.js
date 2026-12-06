@@ -66,16 +66,21 @@ function grab(cx, cy, tz, half) {
     tx1 = Math.floor((x0 + size - 1) / 256),
     ty0 = Math.floor(y0 / 256),
     ty1 = Math.floor((y0 + size - 1) / 256);
-  let wait = false;
+  let wait = false,
+    bad = false;
   for (let tx = tx0; tx <= tx1; tx++)
     for (let ty = ty0; ty <= ty1; ty++) {
       if (ty < 0 || ty >= n) continue;
       const t = tile(tz, ((tx % n) + n) % n, ty);
       if (t.ld == 1)
         ctx2.drawImage(t, Math.round(tx * 256 - x0), Math.round(ty * 256 - y0));
-      else if (t.ld == 0) wait = true;
+      else if (t.ld == -1) bad = true;
+      else wait = true;
     }
   if (wait) return { err: "wait" };
+  // a failed tile is still the grey background here, and tracing over that
+  // would follow nothing on the map, so report it instead of guessing
+  if (bad) return { err: "tile" };
   try {
     const im = ctx2.getImageData(0, 0, size, size);
     return { d: im.data, size, x0, y0, W };
@@ -222,6 +227,10 @@ function autoRun() {
     img = grab(tl[0], tl[1], tz, AUTO.half);
   if (img.err == "wait") {
     if (AUTO.tries++ < 10) AUTO.tm = setTimeout(autoRun, 300);
+    return;
+  }
+  if (img.err == "tile") {
+    msg("autocomplete: imagery tiles did not load, try again");
     return;
   }
   if (img.err) {
@@ -588,6 +597,10 @@ function autoArea() {
     img = grab(tu[0], tu[1], tz, AUTO.half);
   if (img.err == "wait") {
     if (AUTO.tries++ < 10) AUTO.tm = setTimeout(autoArea, 300);
+    return;
+  }
+  if (img.err == "tile") {
+    msg("autocomplete: imagery tiles did not load, try again");
     return;
   }
   if (img.err) {

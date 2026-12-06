@@ -114,6 +114,9 @@ const LAT = (y) =>
 const SC = () => 256 * Math.pow(2, V.z);
 
 const clampV = () => {
+  // z arrives from the url hash as well, and a nonsense zoom there (z99) would
+  // leave the tile loop with astronomical sizes
+  V.z = Math.min(21, Math.max(2, V.z));
   V.y = Math.min(0.999, Math.max(0.001, V.y));
   V.x = Math.min(1, Math.max(0, V.x));
 };

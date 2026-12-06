@@ -55,7 +55,11 @@ function paint() {
     oy = CH / 2 - V.y * S;
   g.fillStyle = bgc(src);
   g.fillRect(0, 0, CW, CH);
-  $("zl").textContent = "z" + V.z.toFixed(1);
+  // panning redraws every frame at an unchanged zoom: only touch the dom when
+  // the text really changed
+  const zt = "z" + V.z.toFixed(1),
+    zl = $("zl");
+  if (zl.textContent !== zt) zl.textContent = zt;
   tiles(S);
   swipeDraw(S);
   if (L.t) traces(S, ox, oy);

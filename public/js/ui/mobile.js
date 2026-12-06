@@ -211,6 +211,13 @@ function plus(mode) {
   }
   const on = sel && sel.t == "n" && o;
   const h = hit(CW / 2, CH / 2, 0, on ? o.id : undefined, 1);
+  // the crosshair is on another node: select it. place() would just hand that
+  // node back, leaving an empty way edit (or an empty undo step) behind
+  if (h && h.k == "n") {
+    select("n", h.o.id);
+    setPM(h.o, mode);
+    return;
+  }
   if (on) {
     const e = endWay(o),
       used = inWaysList(o.id).length;
@@ -238,11 +245,6 @@ function plus(mode) {
       buzz();
       return;
     }
-  }
-  if (h && h.k == "n") {
-    select("n", h.o.id);
-    setPM(h.o, mode);
-    return;
   }
   begin();
   const n = place(u, v, h);
@@ -347,21 +349,26 @@ function lpick(x, y) {
     sv = V.z >= 17.5,
     so = selNodes(),
     rn = (TOUCH ? 28 : 20) ** 2,
-    rw = (TOUCH ? 22 : 14) ** 2;
+    rw = (TOUCH ? 22 : 14) ** 2,
+    // the same search box hit() uses, so a long press on a big dataset does
+    // not walk every loaded node and way
+    mn = 30 / S,
+    u = V.x + (x - CW / 2) / S,
+    v = V.y + (y - CH / 2) / S;
   notes.forEach((n) => {
     const dx = n.x * S + ox - x,
       dy = n.y * S + oy - y;
     if (dx * dx + dy * dy < rn)
       it.push(["note " + n.id, () => select("o", n.id, n)]);
   });
-  nodes.forEach((n) => {
+  giQueryNodes(u - mn, v - mn, u + mn, v + mn).forEach((n) => {
     if (n.st == 3 || !(sv || n.st || has(n.t) || so.has(n.id))) return;
     const dx = n.x * S + ox - x,
       dy = n.y * S + oy - y;
     if (dx * dx + dy * dy < rn)
       it.push([title(n, "node"), () => select("n", n.id)]);
   });
-  ways.forEach((w) => {
+  giQueryWays(u - mn, v - mn, u + mn, v + mn).forEach((w) => {
     if (w.st == 3) return;
     for (let i = 0; i < w.n.length - 1; i++) {
       const a = nodes.get(w.n[i]),

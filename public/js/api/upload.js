@@ -487,6 +487,10 @@ const slim = (o) => {
   delete r.ar;
   delete r.rings;
   delete r.rv;
+  // render caches too: giQ restarts at 0 on the next page load, so a restored
+  // _gq can equal a fresh query id and make the object skip that query
+  delete r._gq;
+  delete r._poi;
   return r;
 };
 

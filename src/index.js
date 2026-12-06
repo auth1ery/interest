@@ -25,6 +25,16 @@ const TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 const VER = typeof APP_VERSION !== "undefined" ? APP_VERSION : "dev";
 const BUILT = typeof BUILD_TIME !== "undefined" ? BUILD_TIME : "";
 
+// one mistyped env var must not take the page down: fall back to the built in
+// host when an override does not parse as a url
+const org = (v, d) => {
+  try {
+    return new URL(v).origin;
+  } catch (e) {
+    return new URL(d).origin;
+  }
+};
+
 async function makeEtag(input) {
   const buf = await crypto.subtle.digest(
     "SHA-1",
@@ -57,8 +67,11 @@ export default {
     const tiles = env.OSM_TILES || TILES;
     const ovu = env.OVERPASS_URL || "https://overpass-api.de/api/interpreter";
     const cf = req.cf || {};
+    // 0 is a real coordinate (the equator, greenwich), so check presence
     const ll =
-      cf.latitude && cf.longitude ? [+cf.latitude, +cf.longitude] : null;
+      cf.latitude != null && cf.longitude != null
+        ? [+cf.latitude, +cf.longitude]
+        : null;
 
     // the page reads this with JSON.parse (see util.js). a json script block
     // is data, not code, so the csp does not need a nonce for it.
@@ -97,7 +110,7 @@ export default {
       "style-src 'self'",
       "img-src 'self' https: data:",
       "media-src 'self' blob: https:",
-      `connect-src 'self' ${new URL(api).origin} ${new URL(web).origin} ${new URL(ovu).origin} https://graph.mapillary.com https://nominatim.openstreetmap.org https://taginfo.openstreetmap.org https://api.rollbar.com https://osmlab.github.io`,
+      `connect-src 'self' ${org(api, API)} ${org(web, WEB)} ${org(ovu, "https://overpass-api.de/api/interpreter")} https://graph.mapillary.com https://nominatim.openstreetmap.org https://taginfo.openstreetmap.org https://api.rollbar.com https://osmlab.github.io`,
       "manifest-src 'self'",
       "worker-src 'self'",
       "base-uri 'none'",
