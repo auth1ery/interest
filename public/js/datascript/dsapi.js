@@ -252,10 +252,7 @@ const DSM = Object.assign(Object.create(null), {
     if (Math.abs(lat) > 85 || Math.abs(lon) > 180)
       throw new DSError("coordinates out of range");
     dsRec(d);
-    o.lat = +lat.toFixed(7);
-    o.lon = +lon.toFixed(7);
-    o.x = X(o.lon);
-    o.y = Y(o.lat);
+    setPos(o, lat, lon);
     touch(o);
     giDirtyWays();
     return d;

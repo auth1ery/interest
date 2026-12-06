@@ -120,6 +120,7 @@ function palCmds() {
   add("imagery: browse catalogue", "", () => openPane("bg"));
   add("toggle closed notes", "", () => $("lc").click());
   add("toggle sharp tiles (hi-dpi)", "", () => $("rt").click());
+  add("loupe: toggle", "", lpToggle);
   Object.keys(SRC).forEach((k) =>
     add("imagery: " + SRC[k].n, "", () => {
       src = k;

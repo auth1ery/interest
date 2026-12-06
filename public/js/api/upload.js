@@ -31,9 +31,9 @@ function osc(id) {
     ' changeset="' +
     id +
     '" lat="' +
-    n.lat +
+    (+n.lat).toFixed(7) +
     '" lon="' +
-    n.lon +
+    (+n.lon).toFixed(7) +
     '">' +
     t(n.t) +
     "</node>";
@@ -220,13 +220,12 @@ function importOsc(s) {
       if (ty == "node") {
         const lat = +e.getAttribute("lat"),
           lon = +e.getAttribute("lon"),
-          x = X(lon),
-          y = Y(lat);
-        nodes.set(id, { id, lat, lon, x, y, v, t, st });
-        x0 = Math.min(x0, x);
-        x1 = Math.max(x1, x);
-        y0 = Math.min(y0, y);
-        y1 = Math.max(y1, y);
+          n = setPos({ id, v, t, st }, lat, lon);
+        nodes.set(id, n);
+        x0 = Math.min(x0, n.x);
+        x1 = Math.max(x1, n.x);
+        y0 = Math.min(y0, n.y);
+        y1 = Math.max(y1, n.y);
       } else if (ty == "way") {
         ways.set(id, {
           id,

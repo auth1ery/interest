@@ -75,6 +75,7 @@ function paint() {
   shapeDraw(S, ox, oy);
   autoDraw(S, ox, oy);
   scalebar();
+  loupe();
   autoSync();
   vtick();
 }

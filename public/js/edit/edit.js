@@ -300,6 +300,7 @@ function snap(list) {
 
 function touch(o) {
   if (!o.st) o.st = 1;
+  stCheck(o);
   o.s = 0;
   o.ar = undefined;
   o._poi = undefined;
@@ -336,16 +337,10 @@ function redo() {
   changed();
 }
 
-const mk = (u, v, id) => ({
-  id: id || nid--,
-  lat: +LAT(v).toFixed(7),
-  lon: +LON(u).toFixed(7),
-  x: u,
-  y: v,
-  v: 0,
-  t: {},
-  st: 2,
-});
+const mk = (u, v, id) => {
+  const n = { id: id || nid--, v: 0, t: {}, st: 2 };
+  return setPos(n, LAT(v), LON(u));
+};
 
 function place(u, v, h) {
   if (h && h.k == "n") return h.o;

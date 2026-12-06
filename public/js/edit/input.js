@@ -129,6 +129,8 @@ c.addEventListener("pointermove", (e) => {
     return;
   }
   if (!drag) return;
+  drag.px = nx;
+  drag.py = ny;
   // fingers jitter: a tap that wanders 6px is still a tap
   if (!drag.mv && Math.hypot(nx - drag.x, ny - drag.y) < (TOUCH ? 10 : 6))
     return;
@@ -173,8 +175,7 @@ c.addEventListener("pointermove", (e) => {
     }
     n.x += dx / S;
     n.y += dy / S;
-    n.lat = +LAT(n.y).toFixed(7);
-    n.lon = +LON(n.x).toFixed(7);
+    setPos(n, LAT(n.y), LON(n.x));
     touch(n);
     giTouchNode(n);
     drag.ws.forEach((w) => {

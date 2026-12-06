@@ -385,8 +385,7 @@ function extract() {
 }
 
 const setLL = (n) => {
-  n.lat = +LAT(n.y).toFixed(7);
-  n.lon = +LON(n.x).toFixed(7);
+  setPos(n, LAT(n.y), LON(n.x));
 };
 
 const inWaysList = (id) =>
