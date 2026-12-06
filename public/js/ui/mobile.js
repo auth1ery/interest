@@ -250,7 +250,11 @@ function rab() {
       title(o, kn) + (sel.t == "w" ? " (" + meas(o) + ")" : ""),
       histLine(o),
     ),
-    el("button", { textContent: "tags", onclick: () => acts.tags() }),
+    el("button", {
+      id: "abt",
+      textContent: "tags",
+      onclick: () => acts.tags(),
+    }),
     el("button", { textContent: "copy", onclick: () => acts.copy() }),
     el("button", {
       textContent: "paste",

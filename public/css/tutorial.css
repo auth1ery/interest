@@ -1,0 +1,137 @@
+/*
+  interest, the free experimental editor for OpenStreetMap
+  Copyright (C) 2026 ivy lopez
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation, either version 3 of the License, or
+  (at your option) any later version.
+
+  This program is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  GNU General Public License for more details.
+
+  You should have received a copy of the GNU General Public License
+  along with this program.  If not, see <https://www.gnu.org/licenses/>.
+*/
+
+/* tutorial.css - the dimmed overlay, the instruction card and the chapter menu */
+
+#tut {
+  position: fixed;
+  inset: 0;
+  z-index: 24;
+  pointer-events: none;
+  background: transparent;
+}
+#tut .tv {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  background: rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+#tutp {
+  position: fixed;
+  left: 0;
+  bottom: 0;
+  z-index: 2;
+  width: min(22em, calc(100vw - 2em));
+  padding: 0.5em 0.7em;
+  border: 1px solid;
+  box-sizing: border-box;
+  background: #fff;
+  color: #000;
+  pointer-events: auto;
+}
+#tutp.dk,
+#tutm.dk {
+  background: #000;
+  color: #ccc;
+}
+#tutp p {
+  margin: 0.4em 0;
+  white-space: pre-wrap;
+}
+#tuth {
+  font-weight: bold;
+}
+#tuthint {
+  opacity: 0.75;
+}
+#tutp button {
+  margin: 0.2em 0.2em 0 0;
+}
+#tutm {
+  position: fixed;
+  left: 50%;
+  top: 20%;
+  transform: translateX(-50%);
+  z-index: 3;
+  width: min(22em, calc(100vw - 2em));
+  max-height: 60%;
+  overflow: auto;
+  border: 1px solid;
+  padding: 0.4em;
+  box-sizing: border-box;
+  background: #fff;
+  color: #000;
+  pointer-events: auto;
+}
+#tutm div {
+  padding: 0.1em 0;
+}
+#tutm button {
+  width: 100%;
+  text-align: left;
+}
+#tuto {
+  position: fixed;
+  left: 50%;
+  bottom: 1.8em;
+  transform: translateX(-50%);
+  z-index: 23;
+  width: min(36em, calc(100vw - 2em));
+  padding: 0.8em 1em;
+  border: 2px solid #f80;
+  border-left-width: 0.45em;
+  box-sizing: border-box;
+  background: #fff;
+  color: #000;
+  box-shadow: 0 0.5em 1.4em rgba(0, 0, 0, 0.45);
+  line-height: 1.35;
+}
+#tuto b {
+  font-size: 1.2em;
+  background: transparent;
+  color: #000;
+}
+#tuto .tutorow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5em;
+  margin-top: 0.6em;
+  background: transparent;
+}
+#tuto button {
+  font: inherit;
+  padding: 0.3em 0.8em;
+  background: #fff;
+  color: #000;
+  border: 1px solid #000;
+  cursor: pointer;
+}
+#tuto button.tutogo {
+  border: 1px solid #000;
+  background: #f80;
+  color: #000;
+  font-weight: bold;
+}
+@media (max-width: 40em) {
+  #tuto {
+    bottom: 4.2em;
+  }
+}

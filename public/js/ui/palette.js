@@ -103,6 +103,7 @@ function palCmds() {
   add("imagery panel", "b", () => openPane("bg"));
   add("data panel", "f", () => openPane("dt"));
   add("help", "h", () => openPane("hl"));
+  add("tutorial: guided walkthrough", "", tutOpen);
   add("menu", "", () => openPane("st"));
   add("mailman: inbox", "", () => openPane("ml"));
   add("cycle theme (auto, light, dark)", "", acts.theme);
