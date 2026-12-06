@@ -535,8 +535,11 @@ function tutRender() {
     btn("chapters", tutChart),
     btn("quit", tutQuit),
   );
-  if (st.manual || last)
-    b.append(btn(last ? "finish" : "next", () => tutNext()));
+  if (st.manual || last) {
+    const n = btn(last ? "finish" : "next", () => tutNext());
+    n.className = "tutnext";
+    b.append(n);
+  }
 }
 
 function tutHole() {

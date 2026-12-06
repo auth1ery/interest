@@ -34,17 +34,19 @@
   background: rgba(0, 0, 0, 0.45);
   pointer-events: none;
 }
+#tutp,
+#tutm,
+#tuto {
+  border: 1px solid;
+  box-sizing: border-box;
+}
 #tutp {
   position: fixed;
   left: 0;
   bottom: 0;
   z-index: 2;
-  width: min(22em, calc(100vw - 2em));
-  padding: 0.5em 0.7em;
-  border: 1px solid;
-  box-sizing: border-box;
-  background: #fff;
-  color: #000;
+  width: min(24em, calc(100vw - 2em));
+  padding: 0.4em 0.5em;
   pointer-events: auto;
 }
 #tutp.dk,
@@ -52,18 +54,28 @@
   background: #000;
   color: #ccc;
 }
+#tuth,
+#tutm b {
+  display: block;
+  font-weight: bold;
+  border-bottom: 1px dashed;
+  padding-bottom: 0.25em;
+}
 #tutp p {
   margin: 0.4em 0;
   white-space: pre-wrap;
 }
-#tuth {
-  font-weight: bold;
-}
 #tuthint {
-  opacity: 0.75;
+  opacity: 0.7;
+}
+#tutb {
+  margin-top: 0.4em;
 }
 #tutp button {
   margin: 0.2em 0.2em 0 0;
+}
+#tutb .tutnext {
+  font-weight: bold;
 }
 #tutm {
   position: fixed;
@@ -74,12 +86,11 @@
   width: min(22em, calc(100vw - 2em));
   max-height: 60%;
   overflow: auto;
-  border: 1px solid;
   padding: 0.4em;
-  box-sizing: border-box;
-  background: #fff;
-  color: #000;
   pointer-events: auto;
+}
+#tutm b {
+  margin-bottom: 0.3em;
 }
 #tutm div {
   padding: 0.1em 0;
@@ -94,40 +105,20 @@
   bottom: 1.8em;
   transform: translateX(-50%);
   z-index: 23;
-  width: min(36em, calc(100vw - 2em));
-  padding: 0.8em 1em;
-  border: 2px solid #f80;
-  border-left-width: 0.45em;
-  box-sizing: border-box;
-  background: #fff;
-  color: #000;
-  box-shadow: 0 0.5em 1.4em rgba(0, 0, 0, 0.45);
-  line-height: 1.35;
+  width: min(30em, calc(100vw - 2em));
+  padding: 0.6em 0.8em;
 }
 #tuto b {
-  font-size: 1.2em;
-  background: transparent;
-  color: #000;
+  display: block;
+  margin-bottom: 0.3em;
 }
 #tuto .tutorow {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5em;
+  gap: 0.4em;
   margin-top: 0.6em;
-  background: transparent;
 }
-#tuto button {
-  font: inherit;
-  padding: 0.3em 0.8em;
-  background: #fff;
-  color: #000;
-  border: 1px solid #000;
-  cursor: pointer;
-}
-#tuto button.tutogo {
-  border: 1px solid #000;
-  background: #f80;
-  color: #000;
+#tuto .tutogo {
   font-weight: bold;
 }
 @media (max-width: 40em) {
