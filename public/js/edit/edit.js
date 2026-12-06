@@ -67,7 +67,7 @@ function hit(x, y, tn, ex, all) {
     });
   if (best) return best;
   const sv = V.z >= 17.5 || drw || all;
-  nodes.forEach((n) => {
+  giQueryNodes(u - mn, v - mn, u + mn, v + mn).forEach((n) => {
     if (
       n.st == 3 ||
       n.id === ex ||
@@ -89,7 +89,7 @@ function hit(x, y, tn, ex, all) {
   if (best) return best;
   bd = rw * rw;
   const m = (rw + 2) / S;
-  ways.forEach((w) => {
+  giQueryWays(u - m, v - m, u + m, v + m).forEach((w) => {
     if (w.st == 3 || (ex !== undefined && w.n.includes(ex))) return;
     wbb(w);
     const b = w.b;
@@ -279,9 +279,15 @@ function swapState(a) {
     return [k, id, o ? cp(o) : null];
   });
   for (const [k, id, o] of a) {
-    const m = store(k);
-    if (o) m.set(id, o);
-    else m.delete(id);
+    const m = store(k),
+      cur = m.get(id);
+    if (o) {
+      // undo/redo can move a node back without recording its ways, so their
+      // cached bounds need refreshing too
+      if (k == "n" && cur && (cur.x !== o.x || cur.y !== o.y)) giDirtyWays();
+      m.set(id, o);
+      giDirty(o);
+    } else m.delete(id);
   }
   return r;
 }
@@ -295,6 +301,8 @@ function touch(o) {
   if (!o.st) o.st = 1;
   o.s = 0;
   o.ar = undefined;
+  o._poi = undefined;
+  giDirty(o);
 }
 
 function undo() {
@@ -702,7 +710,7 @@ function rmWay(w) {
     const n = nodes.get(i);
     if (!n || n.st == 3 || has(n.t) || rel.has("n" + i)) continue;
     let used = 0;
-    for (const x of ways.values())
+    for (const x of giQueryWays(n.x, n.y, n.x, n.y))
       if (x !== w && x.st != 3 && x.n.includes(i)) {
         used = 1;
         break;
@@ -712,7 +720,7 @@ function rmWay(w) {
 }
 
 function rmNode(n) {
-  for (const w of [...ways.values()]) {
+  for (const w of giQueryWays(n.x, n.y, n.x, n.y)) {
     if (w.st == 3 || !w.n.includes(n.id)) continue;
     w.n = w.n.filter((i) => i != n.id);
     touch(w);
@@ -738,7 +746,7 @@ function del() {
   if (sel.t == "n") {
     keys.add("node" + o.id);
     sl.push(["n", o.id]);
-    for (const w of ways.values())
+    for (const w of giQueryWays(o.x, o.y, o.x, o.y))
       if (w.st != 3 && w.n.includes(o.id)) {
         keys.add("way" + w.id);
         sl.push(["w", w.id]);

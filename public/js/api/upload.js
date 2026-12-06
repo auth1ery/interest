@@ -258,6 +258,7 @@ function importOsc(s) {
   nid = Math.min(nid, low);
   BV++;
   RV++;
+  if (typeof giReset == "function") giReset();
   changed();
   if (x1 >= x0) {
     if (x1 - x0 < 1e-6) {
@@ -531,6 +532,7 @@ async function loadDraft() {
   draftLoaded = 1;
   BV++;
   RV++;
+  if (typeof giReset == "function") giReset();
   changed();
 }
 

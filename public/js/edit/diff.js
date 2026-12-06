@@ -225,7 +225,7 @@ function diffDraw(S, ox, oy) {
   g.save();
   g.lineCap = g.lineJoin = "round";
   g.globalAlpha = 0.55;
-  ways.forEach((w) => {
+  giQueryWays(x0, y0, x1, y1).forEach((w) => {
     if (!w.st) return;
     wbb(w);
     const b = w.b;
@@ -239,7 +239,7 @@ function diffDraw(S, ox, oy) {
   g.setLineDash([]);
   g.globalAlpha = 1;
   g.lineWidth = 2;
-  nodes.forEach((n) => {
+  giQueryNodes(x0, y0, x1, y1).forEach((n) => {
     if (!n.st || n.x < x0 || n.x > x1 || n.y < y0 || n.y > y1) return;
     if (!has(n.t) && V.z < 17.5) return;
     g.strokeStyle = DC[n.st][ci];

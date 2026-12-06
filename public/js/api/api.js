@@ -149,11 +149,18 @@ async function call(m, p, o = {}) {
 }
 
 function merge(j) {
+  // a merge replaces objects with fresh ones, so whatever the renderer cached
+  // about them is gone. flag the replaced ids so the spatial index follows
+  // them: without this, re-loading an area strips every way of its bounds and
+  // the frame throws (nothing at all gets drawn).
+  const mark = (o) => {
+    if (typeof giDirty == "function") giDirty(o);
+  };
   for (const o of j.elements) {
     if (o.type == "node") {
       const n = nodes.get(o.id);
       if (n && n.st) continue;
-      nodes.set(o.id, {
+      const nn = {
         id: o.id,
         lat: o.lat,
         lon: o.lon,
@@ -163,18 +170,22 @@ function merge(j) {
         ...editMeta(o),
         t: o.tags || {},
         st: 0,
-      });
+      };
+      nodes.set(o.id, nn);
+      mark(nn);
     } else if (o.type == "way") {
       const w = ways.get(o.id);
       if (w && w.st) continue;
-      ways.set(o.id, {
+      const nw = {
         id: o.id,
         v: o.version,
         ...editMeta(o),
         n: o.nodes,
         t: o.tags || {},
         st: 0,
-      });
+      };
+      ways.set(o.id, nw);
+      mark(nw);
     } else if (o.type == "relation") {
       const r = rels.get(o.id);
       if (r && r.st) continue;

@@ -113,6 +113,7 @@ function shiftIds(ids, dx, dy, done) {
     setLL(n);
     touch(n);
   }
+  giDirtyWays();
 }
 
 function msAlign(m) {
@@ -257,20 +258,25 @@ function msDraw(S, ox, oy) {
     g.strokeStyle = g.fillStyle = "#f0f";
     g.lineWidth = 5;
     g.globalAlpha = 0.55;
+    g.beginPath();
+    let anyw = 0;
     for (const k of MS) {
-      const id = +k.slice(1);
-      if (k[0] == "w") {
-        const w = ways.get(id);
-        if (w && w.st != 3) {
-          wpath(w, S, ox, oy);
-          g.stroke();
-        }
-      } else {
-        const n = nodes.get(id);
-        if (n && n.st != 3)
-          g.fillRect(n.x * S + ox - 5, n.y * S + oy - 5, 10, 10);
+      if (k[0] != "w") continue;
+      const w = ways.get(+k.slice(1));
+      if (w && w.st != 3 && wpathInto(w, S, ox, oy)) anyw = 1;
+    }
+    if (anyw) g.stroke();
+    g.beginPath();
+    let anyn = 0;
+    for (const k of MS) {
+      if (k[0] == "w") continue;
+      const n = nodes.get(+k.slice(1));
+      if (n && n.st != 3) {
+        g.rect(n.x * S + ox - 5, n.y * S + oy - 5, 10, 10);
+        anyn = 1;
       }
     }
+    if (anyn) g.fill();
     g.restore();
   }
   if (lasso && lasso.pts.length > 1) {

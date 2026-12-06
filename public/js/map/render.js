@@ -69,19 +69,27 @@ const tcMax = () =>
 const zf = () => Math.max(0.4, Math.min(1, 0.4 + (V.z - 15) * 0.2)) * LWM;
 
 function nts(S, ox, oy) {
-  notes.forEach((n) => {
-    if (!n.open && !L.c) return;
-    const x = n.x * S + ox,
-      y = n.y * S + oy;
-    if (x < -9 || x > CW + 9 || y < -9 || y > CH + 9) return;
-    g.fillStyle = n.open ? (dm ? "#f30" : "#c00") : dm ? "#0c0" : "#070";
+  // open and closed notes each get one batched path instead of a fill per note
+  for (let p = 0; p < 2; p++) {
+    if (!p && !L.c) continue;
+    let any = 0;
     g.beginPath();
-    g.moveTo(x, y - 7);
-    g.lineTo(x + 6, y);
-    g.lineTo(x, y + 7);
-    g.lineTo(x - 6, y);
-    g.fill();
-  });
+    notes.forEach((n) => {
+      if (!!n.open !== !!p) return;
+      const x = n.x * S + ox,
+        y = n.y * S + oy;
+      if (x < -9 || x > CW + 9 || y < -9 || y > CH + 9) return;
+      g.moveTo(x, y - 7);
+      g.lineTo(x + 6, y);
+      g.lineTo(x, y + 7);
+      g.lineTo(x - 6, y);
+      any = 1;
+    });
+    if (any) {
+      g.fillStyle = p ? (dm ? "#f30" : "#c00") : dm ? "#0c0" : "#070";
+      g.fill();
+    }
+  }
 }
 
 L.c = 1;
@@ -239,18 +247,25 @@ function gpxl(S, ox, oy) {
   }
   g.stroke();
   g.fillStyle = col;
+  g.beginPath();
+  let anyw = 0;
   for (const p of wpts) {
     if (!on.has(p.f)) continue;
     const x = p.x * S + ox,
       y = p.y * S + oy;
     if (x < -9 || x > CW + 9 || y < -9 || y > CH + 9) continue;
-    g.beginPath();
     g.moveTo(x, y - 6);
     g.lineTo(x + 5, y);
     g.lineTo(x, y + 6);
     g.lineTo(x - 5, y);
-    g.closePath();
-    g.fill();
+    anyw = 1;
+  }
+  if (anyw) g.fill();
+  for (const p of wpts) {
+    if (!on.has(p.f)) continue;
+    const x = p.x * S + ox,
+      y = p.y * S + oy;
+    if (x < -9 || x > CW + 9 || y < -9 || y > CH + 9) continue;
     if (p.n && V.z >= 15) {
       g.save();
       g.font = "11px monospace";
@@ -391,9 +406,10 @@ function isArea(w) {
   return (w.ar = r);
 }
 
-function wpath(w, S, ox, oy) {
+// append a way to the current path without starting a new one. batching a
+// whole style group into one path turns thousands of stroke() calls into one.
+function wpathInto(w, S, ox, oy) {
   let f = 1;
-  g.beginPath();
   for (const id of w.n) {
     const n = nodes.get(id);
     if (!n) continue;
@@ -404,6 +420,12 @@ function wpath(w, S, ox, oy) {
       f = 0;
     } else g.lineTo(x, y);
   }
+  return !f;
+}
+
+function wpath(w, S, ox, oy) {
+  g.beginPath();
+  wpathInto(w, S, ox, oy);
 }
 
 function wbb(w) {
@@ -424,15 +446,289 @@ function wbb(w) {
   w.bv = BV;
 }
 
-function dots(a, S, ox, oy, r, c0, c1) {
-  let l = "";
-  for (const n of a) {
-    const k = n.st ? c1 : c0;
-    if (k != l) {
-      g.fillStyle = k;
-      l = k;
+// ---- spatial index ------------------------------------------------------
+// drawing and hit testing used to walk every node and way on every frame.
+// with tens of thousands of objects that is what dominates the frame. a
+// uniform grid over the world lets those passes touch only the cells the
+// viewport covers. it is rebuilt lazily when the data version (BV) or the
+// object counts change, and drags update just the moved objects in place.
+
+const GI = 1 << 17, // cells per world axis (~300 m at the equator)
+  GI_MAX = 64, // ways covering more cells are always considered
+  giKey = (cx, cy) => cx * GI + cy,
+  giCell = (v) => {
+    const i = Math.floor(v * GI);
+    return i < 0 ? 0 : i >= GI ? GI - 1 : i;
+  };
+
+const giNodes = new Map(), // cell key -> [node ids]
+  giWays = new Map(), // cell key -> [way ids]
+  giBig = [], // ways too large for a cell list, checked on every query
+  // where each object currently sits, kept in side maps instead of on the
+  // objects themselves: merge() swaps loaded objects for fresh ones, and
+  // per-object bookkeeping would vanish with them.
+  giNCell = new Map(), // node id -> cell key
+  giWCell = new Map(); // way id -> cell key list | null (oversized) | false
+let giV = -1,
+  giN = -1,
+  giW = -1,
+  giQ = 0;
+
+// objects edited since the last index update. touch() marks them, so a plain
+// edit (move a node, retag a way) only reindexes what actually changed instead
+// of walking every loaded object on the next frame.
+const giDirtyN = new Set(),
+  giDirtyW = new Set();
+let giAll = false,
+  giAllWays = false;
+
+function giDirty(o) {
+  if (!o) return;
+  if (o.n) giDirtyW.add(o.id);
+  else if (o.x !== undefined) giDirtyN.add(o.id);
+}
+
+// some operations move nodes without knowing every way that shares them
+// (rotate, straighten, multiselect shifts, scripts). reindex all way bounds.
+function giDirtyWays() {
+  giAllWays = true;
+}
+
+// wholesale map replacement (undo snapshots, tutorial restore): drop the index
+function giReset() {
+  giAll = true;
+}
+
+function giAddNode(n) {
+  const k = giKey(giCell(n.x), giCell(n.y));
+  let a = giNodes.get(k);
+  if (!a) giNodes.set(k, (a = []));
+  a.push(n.id);
+  giNCell.set(n.id, k);
+}
+
+// null => oversized (kept in giBig); false => no usable bbox
+function giWayCells(w) {
+  const b = w.b;
+  if (b[2] < b[0] || b[3] < b[1]) return false;
+  const cx0 = giCell(b[0]),
+    cx1 = giCell(b[2]),
+    cy0 = giCell(b[1]),
+    cy1 = giCell(b[3]);
+  if ((cx1 - cx0 + 1) * (cy1 - cy0 + 1) > GI_MAX) return null;
+  const cells = [];
+  for (let cx = cx0; cx <= cx1; cx++)
+    for (let cy = cy0; cy <= cy1; cy++) cells.push(giKey(cx, cy));
+  return cells;
+}
+
+function giInsertWay(w, cells) {
+  if (cells === null) giBig.push(w.id);
+  else if (cells !== false)
+    for (const k of cells) {
+      let a = giWays.get(k);
+      if (!a) giWays.set(k, (a = []));
+      a.push(w.id);
     }
-    g.fillRect(n.x * S + ox - r, n.y * S + oy - r, 2 * r, 2 * r);
+  giWCell.set(w.id, cells);
+}
+
+function giRemoveWay(w) {
+  const cells = giWCell.get(w.id);
+  if (cells === undefined || cells === false) return;
+  giWCell.delete(w.id);
+  if (cells === null) {
+    const i = giBig.indexOf(w.id);
+    if (i >= 0) giBig.splice(i, 1);
+    return;
+  }
+  for (const k of cells) {
+    const a = giWays.get(k);
+    if (!a) continue;
+    const i = a.indexOf(w.id);
+    if (i >= 0) a.splice(i, 1);
+  }
+}
+
+function giAddWay(w) {
+  wbb(w);
+  giInsertWay(w, giWayCells(w));
+}
+
+function giRefreshNode(n) {
+  const k = giKey(giCell(n.x), giCell(n.y)),
+    old = giNCell.get(n.id);
+  if (old === k) return;
+  if (old !== undefined) {
+    const a = giNodes.get(old);
+    if (a) {
+      const i = a.indexOf(n.id);
+      if (i >= 0) a.splice(i, 1);
+    }
+  }
+  giAddNode(n);
+}
+
+function giRefreshWay(w) {
+  // the caller flagged this way as possibly moved, so never trust the cached
+  // bounds here even if the data version happens to be unchanged
+  w.bv = -1;
+  wbb(w);
+  const cells = giWayCells(w);
+  if (cells === false) {
+    giRemoveWay(w);
+    giWCell.set(w.id, false);
+    return;
+  }
+  const old = giWCell.get(w.id);
+  if (cells === null && old === null) return;
+  if (
+    Array.isArray(cells) &&
+    Array.isArray(old) &&
+    cells.length === old.length &&
+    cells.every((k, i) => k === old[i])
+  )
+    return;
+  giRemoveWay(w);
+  giInsertWay(w, cells);
+}
+
+function giEnsure() {
+  if (
+    !giAll &&
+    !giAllWays &&
+    !giDirtyN.size &&
+    !giDirtyW.size &&
+    giV === BV &&
+    giN === nodes.size &&
+    giW === ways.size
+  )
+    return;
+  // adding or removing objects still needs a clean build, but a plain edit
+  // only reindexes the objects touch() flagged.
+  const full = giAll || giV > BV || giN !== nodes.size || giW !== ways.size;
+  giAll = false;
+  giV = BV;
+  giN = nodes.size;
+  giW = ways.size;
+  if (full) {
+    giNodes.clear();
+    giWays.clear();
+    giBig.length = 0;
+    giNCell.clear();
+    giWCell.clear();
+    giDirtyN.clear();
+    giDirtyW.clear();
+    giAllWays = false;
+    nodes.forEach(giAddNode);
+    ways.forEach(giAddWay);
+    return;
+  }
+  for (const id of giDirtyN) {
+    const n = nodes.get(id);
+    if (n) giRefreshNode(n);
+  }
+  if (giAllWays) {
+    giAllWays = false;
+    ways.forEach(giRefreshWay);
+  } else
+    for (const id of giDirtyW) {
+      const w = ways.get(id);
+      if (w) giRefreshWay(w);
+    }
+  giDirtyN.clear();
+  giDirtyW.clear();
+}
+
+// in-place updates only work while the index is current. when it is not (the
+// first frame after data was loaded or merged) remember the object instead of
+// dropping the move: giEnsure will apply it.
+function giTouchNode(n) {
+  if (giV !== BV) giDirtyN.add(n.id);
+  else giRefreshNode(n);
+}
+
+function giTouchWay(w) {
+  if (giV !== BV) giDirtyW.add(w.id);
+  else {
+    giRemoveWay(w);
+    giAddWay(w);
+  }
+}
+
+function giQueryNodes(x0, y0, x1, y1) {
+  giEnsure();
+  const out = [],
+    q = ++giQ,
+    cx0 = giCell(Math.min(x0, x1)),
+    cx1 = giCell(Math.max(x0, x1)),
+    cy0 = giCell(Math.min(y0, y1)),
+    cy1 = giCell(Math.max(y0, y1));
+  // only fall back to a full scan when there are more cells than objects:
+  // walking empty cells is much cheaper than touching every loaded node.
+  if ((cx1 - cx0 + 1) * (cy1 - cy0 + 1) > Math.max(nodes.size, 64)) {
+    nodes.forEach((n) => {
+      if (n._gq === q) return;
+      n._gq = q;
+      out.push(n);
+    });
+    return out;
+  }
+  for (let cx = cx0; cx <= cx1; cx++)
+    for (let cy = cy0; cy <= cy1; cy++) {
+      const a = giNodes.get(giKey(cx, cy));
+      if (!a) continue;
+      for (let i = 0; i < a.length; i++) {
+        const n = nodes.get(a[i]);
+        if (!n || n._gq === q) continue;
+        n._gq = q;
+        out.push(n);
+      }
+    }
+  return out;
+}
+
+function giQueryWays(x0, y0, x1, y1) {
+  giEnsure();
+  const out = [],
+    q = ++giQ,
+    cx0 = giCell(Math.min(x0, x1)),
+    cx1 = giCell(Math.max(x0, x1)),
+    cy0 = giCell(Math.min(y0, y1)),
+    cy1 = giCell(Math.max(y0, y1));
+  const add = (id) => {
+    const w = ways.get(id);
+    if (!w || w._gq === q) return;
+    w._gq = q;
+    out.push(w);
+  };
+  if ((cx1 - cx0 + 1) * (cy1 - cy0 + 1) > Math.max(ways.size, 64)) {
+    ways.forEach((w) => add(w.id));
+    return out;
+  }
+  for (let cx = cx0; cx <= cx1; cx++)
+    for (let cy = cy0; cy <= cy1; cy++) {
+      const a = giWays.get(giKey(cx, cy));
+      if (a) for (let i = 0; i < a.length; i++) add(a[i]);
+    }
+  for (let i = 0; i < giBig.length; i++) add(giBig[i]);
+  return out;
+}
+
+function dots(a, S, ox, oy, r, c0, c1) {
+  // batched rects: one fill per colour instead of one fillRect per node.
+  for (let p = 0; p < 2; p++) {
+    let any = 0;
+    g.beginPath();
+    for (const n of a) {
+      if (!!n.st !== !!p) continue;
+      g.rect(n.x * S + ox - r, n.y * S + oy - r, 2 * r, 2 * r);
+      any = 1;
+    }
+    if (any) {
+      g.fillStyle = p ? c1 : c0;
+      g.fill();
+    }
   }
 }
 
@@ -447,33 +743,42 @@ function data(S, ox, oy) {
     ci = dm ? 0 : 1,
     z = zf(),
     by = {};
-  ways.forEach((w) => {
-    if (w.st == 3) return;
-    if (!has(w.t) && rel.has("w" + w.id)) return;
+  for (const w of giQueryWays(x0, y0, x1, y1)) {
+    if (w.st == 3) continue;
+    if (!has(w.t) && rel.has("w" + w.id)) continue;
+    // the index can hand back a way whose bounds were never computed (data
+    // reloaded under us). recompute rather than trusting w.b: costing one
+    // compare per visible way is far cheaper than a blank frame.
     wbb(w);
     const b = w.b;
-    if (b[2] < x0 || b[0] > x1 || b[3] < y0 || b[1] > y1) return;
+    if (b[2] < x0 || b[0] > x1 || b[3] < y0 || b[1] > y1) continue;
     const s = sty(w),
       ar = !WF && isArea(w),
       key = (w.st ? "m" : s[0]) + (ar ? "2a" : s[1]);
     (by[key] || (by[key] = [])).push(w);
-  });
+  }
   for (const s of Object.keys(by).sort((a, b) => b.length - a.length)) {
     const ar = s.length > 2;
     g.strokeStyle = CL[s[0]][ci];
     if (ar) {
-      g.lineWidth = 9 * z;
-      g.globalAlpha = 0.4;
+      // one save/clip/stroke/restore for the whole style group instead of one
+      // per area. clipping to the union keeps each halo inside the outlines,
+      // so this looks the same as the old per-area clip without the cost.
+      g.save();
+      let any = 0;
+      g.beginPath();
       for (const w of by[s]) {
         const b = w.b;
         if ((b[2] - b[0]) * S < 5 && (b[3] - b[1]) * S < 5) continue;
-        g.save();
-        wpath(w, S, ox, oy);
-        g.clip();
-        g.stroke();
-        g.restore();
+        if (wpathInto(w, S, ox, oy)) any = 1;
       }
-      g.globalAlpha = 1;
+      if (any) {
+        g.clip();
+        g.lineWidth = 9 * z;
+        g.globalAlpha = 0.4;
+        g.stroke();
+      }
+      g.restore();
     }
     g.lineWidth = WF ? 1 : Math.max(1, +s[1] * z);
     g.beginPath();
@@ -494,24 +799,34 @@ function data(S, ox, oy) {
   }
   vp.length = vv.length = 0;
   const sv = V.z >= 17.5;
-  nodes.forEach((n) => {
-    if (n.st == 3 || n.x < x0 || n.x > x1 || n.y < y0 || n.y > y1) return;
+  for (const n of giQueryNodes(x0, y0, x1, y1)) {
+    if (n.st == 3 || n.x < x0 || n.x > x1 || n.y < y0 || n.y > y1) continue;
     if (has(n.t)) vp.push(n);
     else if (sv || n.st) vv.push(n);
-  });
+  }
   dots(vv, S, ox, oy, Math.max(1.5, 2 * z), dm ? "#999" : "#666", "#f80");
   dots(vp, S, ox, oy, Math.max(2.5, 4 * z), dm ? "#0ff" : "#06c", "#f80");
 }
 
 function traces(S, ox, oy) {
-  g.fillStyle = dm ? "#0a0" : "#080";
+  // a trace layer can hold hundreds of thousands of points. collect the
+  // visible ones into one path and fill it once instead of per point.
+  let any = 0;
+  g.beginPath();
   trk.forEach((a) => {
     for (let i = 0; i < a.length; i += 2) {
       const x = a[i] * S + ox,
         y = a[i + 1] * S + oy;
-      if (x > -2 && x < CW && y > -2 && y < CH) g.fillRect(x, y, 2, 2);
+      if (x > -2 && x < CW && y > -2 && y < CH) {
+        g.rect(x, y, 2, 2);
+        any = 1;
+      }
     }
   });
+  if (any) {
+    g.fillStyle = dm ? "#0a0" : "#080";
+    g.fill();
+  }
 }
 
 function over(S, ox, oy) {
@@ -523,10 +838,15 @@ function over(S, ox, oy) {
     wpath(o, S, ox, oy);
     g.stroke();
     g.globalAlpha = 1;
+    g.beginPath();
+    let any = 0;
     for (const id of o.n) {
       const n = nodes.get(id);
-      if (n) g.fillRect(n.x * S + ox - 4, n.y * S + oy - 4, 8, 8);
+      if (!n) continue;
+      g.rect(n.x * S + ox - 4, n.y * S + oy - 4, 8, 8);
+      any = 1;
     }
+    if (any) g.fill();
   } else if (o && sel.t == "n") {
     g.lineWidth = 2;
     g.strokeRect(o.x * S + ox - 8, o.y * S + oy - 8, 16, 16);

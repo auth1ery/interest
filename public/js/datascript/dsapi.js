@@ -257,6 +257,7 @@ const DSM = Object.assign(Object.create(null), {
     o.x = X(o.lon);
     o.y = Y(o.lat);
     touch(o);
+    giDirtyWays();
     return d;
   },
   shift: (d, east, north) => {

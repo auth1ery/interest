@@ -47,11 +47,51 @@ function poi(t) {
 
 const twCache = new Map();
 
+// poi markers are the same few glyph/colour pairs over and over. drawing them
+// as paths cost several fills per node per frame, so render each one once into
+// a small sprite and blit that instead.
+const poiCache = new Map();
+
+function poiSprite(ic, col) {
+  const k = DPR,
+    key = ic + "|" + col + "|" + k;
+  let s = poiCache.get(key);
+  if (s) return s;
+  s = document.createElement("canvas");
+  s.width = s.height = Math.ceil(20 * k);
+  const q = s.getContext("2d");
+  q.scale(k, k);
+  q.translate(10, 10);
+  q.fillStyle = col;
+  q.beginPath();
+  q.arc(0, 0, 9, 0, 7);
+  q.fill();
+  q.lineWidth = 1.5;
+  q.strokeStyle = "#fff";
+  q.stroke();
+  q.translate(-6.75, -6.75);
+  q.scale(0.9, 0.9);
+  q.fillStyle = "#fff";
+  q.fill(mkp(ic));
+  if (poiCache.size > 200) poiCache.clear();
+  poiCache.set(key, s);
+  return s;
+}
+
 function textW(s) {
   let w = twCache.get(s);
   if (w === undefined) {
     w = g.measureText(s).width;
-    if (twCache.size > 1000) twCache.clear();
+    // a dense view has more than a thousand distinct labels, and clearing the
+    // whole cache made every frame re-measure every one of them. drop the
+    // oldest half instead so the working set stays warm.
+    if (twCache.size > 4000) {
+      let n = 2000;
+      for (const k of twCache.keys()) {
+        twCache.delete(k);
+        if (!--n) break;
+      }
+    }
     twCache.set(s, w);
   }
   return w;
@@ -105,18 +145,37 @@ function labels(S, ox, oy) {
     y1 = V.y + CH / 2 / S,
     fg = dm ? "#fff" : "#222",
     halo = dm ? "#000" : "#fff",
-    boxes = [];
+    GB = 64,
+    grid = new Map();
+  // label collision boxes live in a coarse screen grid. checking only nearby
+  // cells keeps a dense label-heavy view from going quadratic.
   const free = (x, y, w, h) => {
-    for (const b of boxes)
-      if (x < b[0] + b[2] && x + w > b[0] && y < b[1] + b[3] && y + h > b[1])
-        return false;
-    boxes.push([x, y, w, h]);
+    const gx0 = Math.floor(x / GB),
+      gx1 = Math.floor((x + w) / GB),
+      gy0 = Math.floor(y / GB),
+      gy1 = Math.floor((y + h) / GB);
+    for (let gx = gx0; gx <= gx1; gx++)
+      for (let gy = gy0; gy <= gy1; gy++) {
+        const a = grid.get(gx + "," + gy);
+        if (!a) continue;
+        for (const b of a)
+          if (x < b[0] + b[2] && x + w > b[0] && y < b[1] + b[3] && y + h > b[1])
+            return false;
+      }
+    const box = [x, y, w, h];
+    for (let gx = gx0; gx <= gx1; gx++)
+      for (let gy = gy0; gy <= gy1; gy++) {
+        const k = gx + "," + gy;
+        let a = grid.get(k);
+        if (!a) grid.set(k, (a = []));
+        a.push(box);
+      }
     return true;
   };
   const word = (s, x, y, ang, col) => {
-    g.lineWidth = 3;
-    g.strokeStyle = halo;
+    // arrows() paints its own colour, so set ours per word instead of once
     g.fillStyle = col;
+    g.strokeStyle = halo;
     if (!ang) {
       g.strokeText(s, x, y);
       g.fillText(s, x, y);
@@ -134,27 +193,23 @@ function labels(S, ox, oy) {
   g.textAlign = "center";
   g.textBaseline = "middle";
   g.lineJoin = "round";
+  g.lineWidth = 3;
+  g.strokeStyle = halo;
+  g.fillStyle = fg;
   if (L.l)
-    nodes.forEach((n) => {
+    giQueryNodes(x0, y0, x1, y1).forEach((n) => {
       if (n.st == 3 || n.x < x0 || n.x > x1 || n.y < y0 || n.y > y1) return;
       if (!has(n.t)) return;
       const x = n.x * S + ox,
         y = n.y * S + oy,
-        p = V.z >= 17 ? poi(n.t) : null;
+        p =
+          V.z >= 17
+            ? n._poi === undefined
+              ? (n._poi = poi(n.t))
+              : n._poi
+            : null;
       if (p) {
-        g.fillStyle = p[1];
-        g.beginPath();
-        g.arc(x, y, 9, 0, 7);
-        g.fill();
-        g.lineWidth = 1.5;
-        g.strokeStyle = "#fff";
-        g.stroke();
-        g.save();
-        g.translate(x - 6.75, y - 6.75);
-        g.scale(0.9, 0.9);
-        g.fillStyle = "#fff";
-        g.fill(mkp(p[0]));
-        g.restore();
+        g.drawImage(poiSprite(p[0], p[1]), x - 10, y - 10, 20, 20);
         free(x - 10, y - 10, 20, 20);
       }
       const s =
@@ -166,7 +221,7 @@ function labels(S, ox, oy) {
       if (free(x - w / 2 - 2, y + (p ? 11 : 4), w + 4, 13))
         word(s, x, y + (p ? 17 : 10), 0, fg);
     });
-  ways.forEach((w) => {
+  giQueryWays(x0, y0, x1, y1).forEach((w) => {
     if (w.st == 3 || w.n.length < 2 || !has(w.t)) return;
     wbb(w);
     const b = w.b,

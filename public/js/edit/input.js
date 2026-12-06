@@ -23,6 +23,24 @@ const ptr = new Map();
 let drag = null,
   pinch = null;
 
+// ways whose bbox covers any of these nodes, via the spatial index. scanning
+// every loaded way on each drag start froze big datasets.
+function waysWithNodes(ids) {
+  let x0 = Infinity,
+    y0 = Infinity,
+    x1 = -Infinity,
+    y1 = -Infinity;
+  for (const i of ids) {
+    const n = nodes.get(i);
+    if (!n) continue;
+    if (n.x < x0) x0 = n.x;
+    if (n.x > x1) x1 = n.x;
+    if (n.y < y0) y0 = n.y;
+    if (n.y > y1) y1 = n.y;
+  }
+  return x0 > x1 ? [] : giQueryWays(x0, y0, x1, y1);
+}
+
 c.addEventListener("pointerdown", (e) => {
   if (!READY) return;
   $("pk").hidden = true;
@@ -127,7 +145,7 @@ c.addEventListener("pointermove", (e) => {
       drag.ids = [...ids];
       snap(drag.ids.map((i) => ["n", i]));
       drag.sn = 1;
-      drag.ws = [...ways.values()].filter((w) => w.n.some((i) => ids.has(i)));
+      drag.ws = waysWithNodes(ids).filter((w) => w.n.some((i) => ids.has(i)));
     }
     for (const i of drag.ids) {
       const n = nodes.get(i);
@@ -136,9 +154,11 @@ c.addEventListener("pointermove", (e) => {
       n.y += dy / S;
       setLL(n);
       touch(n);
+      giTouchNode(n);
     }
     drag.ws.forEach((w) => {
       w.bv = -1;
+      giTouchWay(w);
     });
     draw();
     return;
@@ -149,15 +169,17 @@ c.addEventListener("pointermove", (e) => {
       if (!(sel && sel.t == "n" && sel.id == n.id)) select("n", n.id);
       snap([["n", n.id]]);
       drag.sn = 1;
-      drag.ws = [...ways.values()].filter((w) => w.n.includes(n.id));
+      drag.ws = waysWithNodes([n.id]).filter((w) => w.n.includes(n.id));
     }
     n.x += dx / S;
     n.y += dy / S;
     n.lat = +LAT(n.y).toFixed(7);
     n.lon = +LON(n.x).toFixed(7);
     touch(n);
+    giTouchNode(n);
     drag.ws.forEach((w) => {
       w.bv = -1;
+      giTouchWay(w);
     });
     draw();
     return;

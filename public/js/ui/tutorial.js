@@ -922,6 +922,7 @@ function tutPractice() {
   ways.clear();
   rels.clear();
   rel.clear();
+  if (typeof giReset == "function") giReset();
   t.nodes.forEach((n) => nodes.set(n.id, n));
   t.ways.forEach((w) => ways.set(w.id, w));
   hist.length = 0;
@@ -1035,6 +1036,7 @@ function tutPutBack() {
   s.rels.forEach((v, k) => rels.set(k, v));
   rel.clear();
   s.rel.forEach((k) => rel.add(k));
+  if (typeof giReset == "function") giReset();
   notes.clear();
   s.notes.forEach((v, k) => notes.set(k, v));
   DIFF.base.clear();

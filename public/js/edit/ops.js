@@ -67,6 +67,7 @@ async function xform(mode) {
     setLL(n);
     touch(n);
   }
+  giDirtyWays();
   BV++;
   changed();
 }
@@ -112,6 +113,7 @@ function reflect(mode) {
     setLL(n);
     touch(n);
   }
+  giDirtyWays();
   BV++;
   changed();
 }
@@ -357,6 +359,7 @@ function alignLine(ids) {
     setLL(n);
     touch(n);
   }
+  giDirtyWays();
   BV++;
   changed();
 }
@@ -606,6 +609,7 @@ function circularize() {
   out.push(out[0]);
   w.n = out;
   touch(w);
+  giDirtyWays();
   BV++;
   changed();
 }
@@ -683,6 +687,7 @@ function square() {
     setLL(n);
     touch(n);
   });
+  giDirtyWays();
   BV++;
   changed();
 }

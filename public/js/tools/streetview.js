@@ -151,14 +151,17 @@ function svDraw(S, ox, oy) {
   if (!SV.imgs.size || V.z < 16) return;
   g.save();
   g.fillStyle = "#05cb63";
+  g.beginPath();
+  let any = 0;
   SV.imgs.forEach((m) => {
     const x = m.x * S + ox,
       y = m.y * S + oy;
     if (x < -5 || x > CW + 5 || y < -5 || y > CH + 5) return;
-    g.beginPath();
+    g.moveTo(x + 2.5, y);
     g.arc(x, y, 2.5, 0, 7);
-    g.fill();
+    any = 1;
   });
+  if (any) g.fill();
   const c = SV.cur;
   if (c) {
     const x = c.x * S + ox,
