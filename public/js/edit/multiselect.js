@@ -337,8 +337,11 @@ function mergeNodes(ids) {
   // rmWay also garbage collects the untagged nodes of a deleted way, and it
   // looks for other users through the spatial index: a way that has not been
   // rewritten yet still points at the gone nodes, not at keep, so deleting a
-  // collapsed way here would throw away the node the merge is keeping.
-  dead.forEach(rmWay);
+  // collapsed way here would throw away the node the merge is keeping. defer
+  // the deletions until every way is rewritten, and protect keep explicitly:
+  // a collapsed way can otherwise collect it before relation refs are moved.
+  const keepSet = new Set([keep.id]);
+  dead.forEach((w) => rmWay(w, keepSet));
   rels.forEach((r) => {
     if (r.st == 3) return;
     let ch = 0;

@@ -153,7 +153,10 @@ function select(t, id, o, at) {
     !has(p.t) &&
     p.mt != "point" &&
     !(t == "n" && id == p.id) &&
-    !inWaysList(p.id).length
+    !inWaysList(p.id).length &&
+    // relation members are not disposable either: deleting the node here
+    // would leave the relation pointing at a member that no longer exists
+    !rel.has("n" + p.id)
   ) {
     nodes.delete(p.id);
     DIFF.base.delete("n" + p.id);
@@ -707,12 +710,13 @@ function rmN(n) {
   else n.st = 3;
 }
 
-function rmWay(w) {
+function rmWay(w, protect) {
   const ids = [...new Set(w.n)];
   dropFromRels("way", w.id);
   if (w.id < 0) ways.delete(w.id);
   else w.st = 3;
   for (const i of ids) {
+    if (protect && protect.has(i)) continue;
     const n = nodes.get(i);
     if (!n || n.st == 3 || has(n.t) || rel.has("n" + i)) continue;
     let used = 0;

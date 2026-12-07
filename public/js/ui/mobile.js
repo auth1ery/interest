@@ -180,7 +180,7 @@ function startShape(mode) {
   // setTool drops the selection, which can also discard an untagged new
   // node. only start from it when it survived.
   if (node && nodes.get(node.id)) p = { n: node.id, x: node.x, y: node.y };
-  else if (s.h && s.h.k == "n")
+  else if (s.h && s.h.k == "n" && nodes.get(s.h.o.id))
     p = { n: s.h.o.id, x: s.h.o.x, y: s.h.o.y };
   else if (s.h && s.h.k == "s") p = { x: s.h.x, y: s.h.y, w: s.h.o.id };
   else p = { x: s.u, y: s.v };

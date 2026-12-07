@@ -69,8 +69,13 @@
         client: { javascript: { code_version: cfg.ver || "unknown" } },
       },
       transform: function (data) {
-        if (data.request && data.request.url) {
-          data.request.url = data.request.url.split("#")[0];
+        if (data.request) {
+          // the oauth callback puts a one time authorization code in the query
+          // string. errors can be reported before oauthReturn() removes it, so
+          // only the path may leave the page.
+          if (typeof data.request.url == "string")
+            data.request.url = data.request.url.split(/[?#]/)[0];
+          delete data.request.query_string;
         }
         if (data.client && data.client.javascript) {
           delete data.client.javascript.plugins;

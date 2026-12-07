@@ -31,10 +31,18 @@ function gpx(s, dat) {
     out = { lines: [], pts: [] };
   if (d.getElementsByTagName("parsererror").length) return null;
   const ll = (e) => {
-    let la = +e.getAttribute("lat"),
-      lo = +e.getAttribute("lon");
-    if (cv) [la, lo] = cv(la, lo);
-    return [X(lo), Y(la)];
+    const la = e.getAttribute("lat"),
+      lo = e.getAttribute("lon");
+    if (la === null || lo === null || !la.trim() || !lo.trim()) return null;
+    let a = +la,
+      o = +lo;
+    if (cv) [a, o] = cv(a, o);
+    a = +a;
+    o = +o;
+    // a single bad point used to produce an all NaN bbox and fit() then moved
+    // the whole editor to null island (or worse)
+    if (!Number.isFinite(a) || !Number.isFinite(o)) return null;
+    return [X(o), Y(a)];
   };
   [
     ["trkseg", "trkpt"],
@@ -44,27 +52,32 @@ function gpx(s, dat) {
     for (let i = 0; i < sg.length; i++) {
       const p = sg[i].getElementsByTagName(b),
         r = new Float64Array(p.length * 2);
-      let x0 = 9,
+      let n = 0,
+        x0 = 9,
         y0 = 9,
         x1 = -9,
         y1 = -9;
       for (let k = 0; k < p.length; k++) {
-        const [x, y] = ll(p[k]);
-        r[2 * k] = x;
-        r[2 * k + 1] = y;
+        const q = ll(p[k]);
+        if (!q) continue;
+        const [x, y] = q;
+        r[2 * n] = x;
+        r[2 * n + 1] = y;
+        n++;
         if (x < x0) x0 = x;
         if (x > x1) x1 = x;
         if (y < y0) y0 = y;
         if (y > y1) y1 = y;
       }
-      if (p.length > 1) out.lines.push({ a: r, b: [x0, y0, x1, y1] });
+      if (n > 1)
+        out.lines.push({ a: r.slice(0, 2 * n), b: [x0, y0, x1, y1] });
     }
   });
   const w = d.getElementsByTagName("wpt");
   for (let i = 0; i < w.length; i++) {
-    const [x, y] = ll(w[i]),
+    const q = ll(w[i]),
       nm = w[i].getElementsByTagName("name")[0];
-    out.pts.push({ x, y, n: nm ? nm.textContent.trim() : "" });
+    if (q) out.pts.push({ x: q[0], y: q[1], n: nm ? nm.textContent.trim() : "" });
   }
   return out;
 }
@@ -138,6 +151,10 @@ function addLines(r, name, nofit) {
     y0 = Math.min(y0, p.y);
     x1 = Math.max(x1, p.x);
     y1 = Math.max(y1, p.y);
+  }
+  if (![x0, y0, x1, y1].every(Number.isFinite) || x1 < x0 || y1 < y0) {
+    msg("no usable coordinates in file");
+    return;
   }
   if (x1 - x0 < 1e-6) {
     x0 -= 1e-5;

@@ -131,12 +131,15 @@ function svRender() {
   d.textContent = "";
   const c = SV.cur;
   if (!c) return;
+  // captured_at is optional in the api, and an invalid date made toISOString()
+  // throw while rendering the panel
+  const when = c.t && isFinite(Date.parse(c.t)) ? ", " + ago(c.t) : "";
   d.append(
     el("img", { src: c.u, alt: "" }),
     el(
       "small",
       null,
-      "mapillary, cc by-sa 4.0, " + ago(new Date(c.t).toISOString()) + " ",
+      "mapillary, cc by-sa 4.0" + when + " ",
       el("a", {
         href: "https://www.mapillary.com/app/?pKey=" + c.id,
         target: "_blank",
