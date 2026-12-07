@@ -107,7 +107,9 @@ function nts(S, ox, oy) {
       any = 1;
     });
     if (any) {
-      g.fillStyle = p ? (dm ? "#f30" : "#c00") : dm ? "#0c0" : "#070";
+      g.fillStyle = p
+        ? ccol("noteClosed", dm ? "#f30" : "#c00")
+        : ccol("noteOpen", dm ? "#0c0" : "#070");
       g.fill();
     }
   }
@@ -782,7 +784,7 @@ function data(S, ox, oy) {
   }
   for (const s of Object.keys(by).sort((a, b) => b.length - a.length)) {
     const ar = s.length > 2;
-    g.strokeStyle = CL[s[0]][ci];
+    g.strokeStyle = ccol(SET_WAY[s[0]] || "other", CL[s[0]][ci]);
     g.setLineDash(s[0] == "d" ? [7 * z, 5 * z] : []);
     if (ar) {
       // one save/clip/stroke/restore for the whole style group instead of one
@@ -829,8 +831,24 @@ function data(S, ox, oy) {
     if (has(n.t)) vp.push(n);
     else if (sv || n.st) vv.push(n);
   }
-  dots(vv, S, ox, oy, Math.max(1.5, 2 * z), dm ? "#999" : "#666", "#f80");
-  dots(vp, S, ox, oy, Math.max(2.5, 4 * z), dm ? "#0ff" : "#06c", "#f80");
+  dots(
+    vv,
+    S,
+    ox,
+    oy,
+    Math.max(1.5, 2 * z),
+    ccol("node", dm ? "#999" : "#666"),
+    "#f80",
+  );
+  dots(
+    vp,
+    S,
+    ox,
+    oy,
+    Math.max(2.5, 4 * z),
+    ccol("nodeTagged", dm ? "#0ff" : "#06c"),
+    "#f80",
+  );
 }
 
 function traces(S, ox, oy) {
@@ -855,7 +873,8 @@ function traces(S, ox, oy) {
 }
 
 function over(S, ox, oy) {
-  g.strokeStyle = g.fillStyle = "#f0f";
+  const scol = ccol("sel", "#f0f");
+  g.strokeStyle = g.fillStyle = scol;
   const o = selo();
   if (o && sel.t == "w") {
     g.lineWidth = lw(o) + 4;
@@ -882,7 +901,7 @@ function over(S, ox, oy) {
   const hh = MOB() ? crossHit() : hov && hov.h;
   if (hh) drawHit(hh, S, ox, oy);
   if (o && sel.t == "r") {
-    g.strokeStyle = g.fillStyle = "#f0f";
+    g.strokeStyle = g.fillStyle = scol;
     g.lineWidth = 6;
     g.globalAlpha = 0.55;
     for (const m of o.m) {
@@ -900,14 +919,14 @@ function over(S, ox, oy) {
     g.globalAlpha = 1;
   }
   if (hov && hov.close && draft.length) {
-    g.strokeStyle = dm ? "#ff0" : "#d60";
+    g.strokeStyle = ccol("hover", dm ? "#ff0" : "#d60");
     g.lineWidth = 2;
     g.beginPath();
     g.arc(draft[0].x * S + ox, draft[0].y * S + oy, 9, 0, 7);
     g.stroke();
   }
   if (draft.length) {
-    g.strokeStyle = g.fillStyle = dm ? "#0ff" : "#00c";
+    g.strokeStyle = g.fillStyle = ccol("draft", dm ? "#0ff" : "#00c");
     g.lineWidth = 3;
     g.beginPath();
     draft.forEach((p, i) => {
@@ -928,7 +947,7 @@ function over(S, ox, oy) {
     });
   }
   if (pnote) {
-    g.strokeStyle = "#f0f";
+    g.strokeStyle = scol;
     g.lineWidth = 2;
     const x = pnote.x * S + ox,
       y = pnote.y * S + oy;

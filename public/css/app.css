@@ -295,3 +295,172 @@ details > div {
 #mpk {
   width: 100%;
 }
+
+/* settings pane */
+#pset b {
+  display: inline-block;
+  margin-top: 0.5em;
+}
+.setnote {
+  opacity: 0.7;
+}
+.setrow {
+  display: flex;
+  align-items: center;
+  gap: 0.3em;
+  margin: 0.15em 0;
+  flex-wrap: wrap;
+}
+.setrow .setlbl {
+  flex: 1 1 9em;
+  min-width: 8em;
+}
+.setrow input[type="color"] {
+  width: 2.8em;
+  height: 1.7em;
+  padding: 0;
+  border: 1px solid;
+}
+.setrow .hx {
+  width: 7.5em;
+  font-family: monospace;
+}
+.setrow kbd {
+  border: 1px solid;
+  padding: 0 0.35em;
+  font-family: monospace;
+  white-space: nowrap;
+}
+.setrow .cap {
+  font-weight: bold;
+  text-decoration: underline;
+}
+.setrow input[type="range"] {
+  flex: 1 1 8em;
+  min-width: 6em;
+}
+
+/* live settings. the rules only switch on when settings.js puts the matching
+   class on <html>; colours arrive as custom properties through cssom, so the
+   worker's style-src 'self' policy does not block them. */
+html.set-bg,
+html.set-bg body,
+html.set-bg #tb,
+html.set-bg #sb,
+html.set-bg #mw,
+html.set-bg #foot,
+html.set-bg #ab,
+html.set-bg #bb {
+  background: var(--set-bg);
+}
+html.set-fg body,
+html.set-fg body *:not(a) {
+  color: var(--set-fg);
+}
+html.set-panel #pane,
+html.set-panel #pk,
+html.set-panel #ac,
+html.set-panel #toast,
+html.set-panel #tm,
+html.set-panel #pal,
+html.set-panel #ask,
+html.set-panel #tutp,
+html.set-panel #tutm,
+html.set-panel #tuto {
+  background: var(--set-panel);
+}
+/* the dark theme paints every element, so panel children go transparent for
+   a custom panel colour to show through */
+html.set-panel #pane div,
+html.set-panel #pane details,
+html.set-panel #pane summary,
+html.set-panel #pane pre,
+html.set-panel #pane small,
+html.set-panel #pane span,
+html.set-panel #pane label,
+html.set-panel #pane b,
+html.set-panel #sb div,
+html.set-panel #sb details,
+html.set-panel #sb summary,
+html.set-panel #sb pre,
+html.set-panel #sb small,
+html.set-panel #ac div,
+html.set-panel #tm div,
+html.set-panel #tm p,
+html.set-panel #pal div,
+html.set-panel #pal small,
+html.set-panel #ask div {
+  background: transparent;
+}
+html.set-border #tb,
+html.set-border #sb,
+html.set-border #foot,
+html.set-border #pane,
+html.set-border #pk,
+html.set-border #ac,
+html.set-border #toast,
+html.set-border #tm,
+html.set-border #pal,
+html.set-border #ask,
+html.set-border #ab,
+html.set-border #bb,
+html.set-border button,
+html.set-border input,
+html.set-border select,
+html.set-border textarea,
+html.set-border details {
+  border-color: var(--set-border);
+}
+html.set-field button,
+html.set-field input,
+html.set-field select,
+html.set-field textarea {
+  background: var(--set-field);
+}
+html.set-accent a:link,
+html.set-accent #vf {
+  color: var(--set-accent);
+}
+
+/* desktop layout only: the phone layout is its own flex column. "pointer:
+   none" covers devices and browsers that do not report a primary pointer
+   (headless chrome, some kiosk setups). */
+@media (min-width: 701px) and (pointer: fine), (min-width: 701px) and (pointer: none) {
+  body {
+    grid-template-columns: var(--set-sbw, 24em) 1fr;
+  }
+  html.set-sb-right body {
+    grid-template-columns: 1fr var(--set-sbw, 24em);
+  }
+  html.set-sb-right #sb {
+    grid-column: 2;
+    border-right: 0;
+    border-left: 1px solid;
+  }
+  html.set-sb-right #mw {
+    grid-column: 1;
+  }
+  html.set-sb-hidden body {
+    grid-template-columns: 1fr;
+  }
+  html.set-sb-hidden #sb {
+    display: none;
+  }
+  html.set-sb-hidden #mw {
+    grid-column: 1;
+  }
+  html.set-sb-hidden #tb,
+  html.set-sb-hidden #foot {
+    grid-column: 1;
+  }
+  html.set-no-top #tb {
+    display: none;
+  }
+  html.set-no-foot #foot {
+    display: none;
+  }
+  html.set-pane-left #pane {
+    right: auto;
+    left: 3.5em;
+  }
+}

@@ -429,7 +429,7 @@ function draftLen(u, v) {
 }
 
 function drawHit(h, S, ox, oy) {
-  g.strokeStyle = g.fillStyle = dm ? "#ff0" : "#d60";
+  g.strokeStyle = g.fillStyle = ccol("hover", dm ? "#ff0" : "#d60");
   if (h.k == "n") {
     g.lineWidth = 2;
     g.strokeRect(h.o.x * S + ox - 8, h.o.y * S + oy - 8, 16, 16);

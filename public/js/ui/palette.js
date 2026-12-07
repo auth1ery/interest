@@ -107,6 +107,7 @@ function palCmds() {
   add("menu", "", () => openPane("st"));
   add("mailman: inbox", "", () => openPane("ml"));
   add("cycle theme (auto, light, dark)", "", acts.theme);
+  add("settings: colours, keys, layout", "", () => openPane("set"));
   add(tok ? "logout" : "login", "", acts.login);
   add("imagery: reload tiles", "", tilesRetry);
   add("gpx: load file", "", () => $("gf").click());
@@ -252,7 +253,15 @@ addEventListener(
   "keydown",
   (e) => {
     if (!READY) return;
-    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() == "k") {
+    // the palette shortcut is bindable, so ask the settings key map. a plain
+    // key binding must not swallow normal typing in a field; chords still do.
+    if (typeof kbMatch == "function" && kbMatch(e) == "palette") {
+      if (
+        !PAL.on &&
+        /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) &&
+        !(e.ctrlKey || e.metaKey || e.altKey)
+      )
+        return;
       e.preventDefault();
       e.stopPropagation();
       if (PAL.on) palClose();

@@ -212,22 +212,12 @@ addEventListener("keydown", (e) => {
     return;
   }
   if (ctl) {
-    if (k == "z") {
-      e.preventDefault();
-      if (e.shiftKey) redo();
-      else undo();
-    } else if (k == "y") {
-      e.preventDefault();
-      redo();
-    } else if (k == "s") {
-      e.preventDefault();
-      acts.save();
-    } else if (k == "c" && sel && !String(getSelection())) {
-      e.preventDefault();
-      copyTags();
-    } else if (k == "v" && (sel || MS.size > 1) && clip) {
-      e.preventDefault();
-      pasteTags(e.shiftKey);
+    // ctrl chords are bindable (settings.js). a false return means the
+    // action did not apply, so let the browser have the key as before.
+    const a = kbMatch(e),
+      f = a && KB_FN[a];
+    if (f) {
+      if (f(e) !== false) e.preventDefault();
     }
     return;
   }
@@ -293,52 +283,26 @@ addEventListener("keydown", (e) => {
       draw();
     } else if (MS.size > 1) delAll();
     else del();
-  } else if (k == "/") {
-    e.preventDefault();
-    focusSearch();
-  } else if (k == "z") zoomSel();
-  else if (k == "p") openPick();
-  else if (k == "t") autoToggle();
-  else if (k == "l") {
-    MSMODE = !MSMODE;
-    msg(
-      "multi select " +
-        (MSMODE ? "on, drag to lasso, click to toggle" : "off, use shift"),
-    );
-  } else if (k == "e") extract();
-  else if (k == "r") xform("rot");
-  else if (k == "c") msMerge();
-  else if (k == "1") setTool("node");
-  else if (k == "2") setTool("way");
-  else if (k == "3") setTool("area");
-  else if (k == "4") setTool("rect");
-  else if (k == "5") setTool("circle");
-  else if (k == "n") setTool("note");
-  else if (k == "a") cont();
-  else if (k == "x") split();
-  else if (k == "d") disconnect();
-  // else if else if else if else if else if
-  else if (k == "v") reverse();
-  else if (k == "s") straighten();
-  else if (k == "o") circularize();
-  else if (k == "q") square();
-  else if (k == "m") startMove();
-  else if (k == "j") join();
-  else if (k == "w") $("wf").click();
-  else if (k.startsWith("Arrow")) {
-    e.preventDefault();
-    const st = 120 / SC();
-    V.x += k == "ArrowRight" ? st : k == "ArrowLeft" ? -st : 0;
-    V.y += k == "ArrowDown" ? st : k == "ArrowUp" ? -st : 0;
-    clampV();
-    draw();
-    refresh();
-  } else if (k == "b") pane("bg");
-  else if (k == "f") pane("dt");
-  else if (k == "h") pane("hl");
-  else if (k == "k") measToggle();
-  else if (k == "+" || k == "=") zoomAt(CW / 2, CH / 2, V.z + 1);
-  else if (k == "-") zoomAt(CW / 2, CH / 2, V.z - 1);
+  } else {
+    // everything below is a bindable action. the defaults in settings.js are
+    // the shortcuts this editor always had, so nothing changes until a key
+    // is actually remapped.
+    const a = kbMatch(e),
+      f = a && KB_FN[a];
+    if (f) {
+      if (f(e) !== false) e.preventDefault();
+      return;
+    }
+    if (k.startsWith("Arrow")) {
+      e.preventDefault();
+      const st = 120 / SC();
+      V.x += k == "ArrowRight" ? st : k == "ArrowLeft" ? -st : 0;
+      V.y += k == "ArrowDown" ? st : k == "ArrowUp" ? -st : 0;
+      clampV();
+      draw();
+      refresh();
+    }
+  }
 });
 
 const hm =

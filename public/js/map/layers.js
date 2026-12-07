@@ -416,7 +416,7 @@ function pane(n) {
   if (n === pcur) n = "";
   pcur = n;
   $("pane").hidden = !n;
-  $("pane").classList.toggle("wide", n == "sc");
+  $("pane").classList.toggle("wide", n == "sc" || n == "set");
   if (n) uiPush();
   else if (!sheetOn) uiPop();
   for (const s of [
@@ -432,6 +432,7 @@ function pane(n) {
     "sv",
     "ov",
     "ml",
+    "set",
   ])
     $("p" + s).hidden = s != n;
   if (n == "sr") {
@@ -444,6 +445,7 @@ function pane(n) {
   if (n == "mp") mpOpen();
   if (n == "ov") ovOpen();
   if (n == "ml") mlOpen();
+  if (n == "set") rsettings();
 }
 
 async function gpxFiles(fl) {

@@ -255,7 +255,7 @@ function lassoDone() {
 function msDraw(S, ox, oy) {
   if (MS.size) {
     g.save();
-    g.strokeStyle = g.fillStyle = "#f0f";
+    g.strokeStyle = g.fillStyle = ccol("sel", "#f0f");
     g.lineWidth = 5;
     g.globalAlpha = 0.55;
     g.beginPath();
@@ -281,7 +281,7 @@ function msDraw(S, ox, oy) {
   }
   if (lasso && lasso.pts.length > 1) {
     g.save();
-    g.strokeStyle = "#f0f";
+    g.strokeStyle = ccol("sel", "#f0f");
     g.lineWidth = 1.5;
     g.setLineDash([4, 4]);
     g.beginPath();
