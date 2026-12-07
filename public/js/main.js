@@ -233,7 +233,8 @@ addEventListener("keydown", (e) => {
   }
   if (e.altKey && k.startsWith("Arrow")) {
     e.preventDefault();
-    const st = (e.shiftKey ? 360 : 120) / SC();
+    // nudge() stores imagery offsets in metres, not world units
+    const st = e.shiftKey ? 2 : 0.5;
     nudge(
       k == "ArrowRight" ? st : k == "ArrowLeft" ? -st : 0,
       k == "ArrowUp" ? st : k == "ArrowDown" ? -st : 0,
@@ -244,7 +245,10 @@ addEventListener("keydown", (e) => {
     // Run. Escape. There is no happiness.
     // girl what are you doing ivy
     // uhhhhhhhhhhhhhh
-    $("pk").hidden = true;
+    if (!$("pk").hidden) {
+      $("pk").hidden = true;
+      return;
+    }
     if (MEAS.on) {
       if (MEAS.pts.length) measClear();
       else measOff();

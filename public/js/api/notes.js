@@ -45,7 +45,7 @@ async function loadNotes() {
     .join(",");
   try {
     const j = await (
-      await call("GET", "/notes.json?limit=100&closed=0&bbox=" + b)
+      await call("GET", "/notes.json?limit=100&closed=-1&bbox=" + b)
     ).json();
     if (my != nt) return;
     notes.clear();

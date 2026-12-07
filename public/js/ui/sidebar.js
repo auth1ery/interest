@@ -73,7 +73,9 @@ function rsel() {
   const k = sel.t == "n" ? "node" : sel.t == "w" ? "way" : "relation",
     info =
       sel.t == "n"
-        ? o.lat + "," + o.lon
+        ? Number.isFinite(o.lat) && Number.isFinite(o.lon)
+          ? o.lat + "," + o.lon
+          : "position unknown"
         : sel.t == "w"
           ? "(" + o.n.length + " nodes, " + meas(o) + ")"
           : "(" + o.m.length + " members)",

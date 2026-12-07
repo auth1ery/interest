@@ -87,6 +87,24 @@ function zoomAll(r) {
     y0 = Math.min(y0, y);
     y1 = Math.max(y1, y);
   };
+  const seen = new Set();
+  const growRel = (rel) => {
+    if (!rel || seen.has(rel.id)) return;
+    seen.add(rel.id);
+    for (const m of rel.m) {
+      if (m.type == "node") {
+        const n = nodes.get(m.ref);
+        if (n) grow(n.x, n.y);
+      } else if (m.type == "way") {
+        const w = ways.get(m.ref);
+        if (!w) continue;
+        wbb(w);
+        if (w.b[0] > w.b[2]) continue;
+        grow(w.b[0], w.b[1]);
+        grow(w.b[2], w.b[3]);
+      } else growRel(rels.get(m.ref));
+    }
+  };
   for (const [ty, o] of r) {
     if (ty == "node") grow(o.x, o.y);
     else if (ty == "way") {
@@ -94,9 +112,12 @@ function zoomAll(r) {
       if (o.b[0] > o.b[2]) continue;
       grow(o.b[0], o.b[1]);
       grow(o.b[2], o.b[3]);
-    }
+    } else growRel(o);
   }
-  if (x1 < x0) return;
+  if (x1 < x0) {
+    msg("no loaded geometry to zoom to");
+    return;
+  }
   fit(x0, y0, x1, y1);
 }
 

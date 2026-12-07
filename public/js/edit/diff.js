@@ -128,7 +128,7 @@ function bboxOf(k, o) {
     x1 = -9,
     y1 = -9;
   const add = (n) => {
-    if (!n) return;
+    if (!n || !Number.isFinite(n.x) || !Number.isFinite(n.y)) return;
     x0 = Math.min(x0, n.x);
     x1 = Math.max(x1, n.x);
     y0 = Math.min(y0, n.y);

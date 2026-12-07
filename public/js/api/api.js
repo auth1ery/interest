@@ -204,6 +204,13 @@ function merge(j) {
       for (const m of o.members) rel.add(m.type[0] + m.ref);
     }
   }
+  // a fresh relation can have had members removed elsewhere; the additive
+  // rel set above would keep treating those members as relation members
+  if (
+    j.elements.some((o) => o.type == "relation") &&
+    typeof rebuildRel == "function"
+  )
+    rebuildRel();
   RV++;
 }
 

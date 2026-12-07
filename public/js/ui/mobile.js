@@ -112,6 +112,7 @@ function ensureVisible() {
   if (!o) return;
   let u, v;
   if (sel.t == "n" || sel.t == "o") {
+    if (!Number.isFinite(o.x) || !Number.isFinite(o.y)) return;
     u = o.x;
     v = o.y;
   } else if (sel.t == "w") {
@@ -137,6 +138,7 @@ function ensureVisible() {
 
 // the type chosen in the + menu sticks to the object it was drawn with, so
 // the preset picker does not have to guess point/line/area from the shape.
+// (line and area now draw their real shape, so they mostly rely on geometry.)
 function setMT(o, mode) {
   if (!o) return;
   if (mode == "auto") delete o.mt;
@@ -159,13 +161,64 @@ function plusMenu() {
   popup([
     ["auto (detect from the drawing)", () => plus("auto")],
     ["point", () => plus("point")],
-    ["line", () => plus("line")],
-    ["area", () => plus("area")],
+    ["line (draw it)", () => plus("line")],
+    ["area (draw it)", () => plus("area")],
   ]);
+}
+
+// a line or area cannot be dropped as a single node the way a point can, so
+// these start the real drawing tools at the crosshair. the first point is
+// taken from the selection (a node or the end of a way) or placed here; the
+// rest are tapped on the map, and the action bar finishes the shape.
+function startShape(mode) {
+  const o = selo(),
+    node = sel && sel.t == "n" && o ? o : null,
+    end = node && mode == "line" ? endWay(node) : null,
+    s = snapAt(CW / 2, CH / 2, false, false);
+  setTool(mode == "area" ? "area" : "way");
+  let p;
+  // setTool drops the selection, which can also discard an untagged new
+  // node. only start from it when it survived.
+  if (node && nodes.get(node.id)) p = { n: node.id, x: node.x, y: node.y };
+  else if (s.h && s.h.k == "n")
+    p = { n: s.h.o.id, x: s.h.o.x, y: s.h.o.y };
+  else if (s.h && s.h.k == "s") p = { x: s.h.x, y: s.h.y, w: s.h.o.id };
+  else p = { x: s.u, y: s.v };
+  draft = [p];
+  // continuing an existing line grows that way in place, like "continue"
+  if (end && ways.get(end.w.id)) draft.cont = end;
+  draw();
+  rab();
+  toast(
+    (mode == "area" ? "area" : "line") +
+      ": tap the map or + to add points, then finish",
+  );
 }
 
 function plus(mode) {
   if (!mode) {
+    // while a line or area is being drawn, + adds the next point at the
+    // crosshair. lastClick is cleared so two quick taps cannot double-finish.
+    if (draft.length && (tool == "way" || tool == "area")) {
+      const s = snapAt(CW / 2, CH / 2, false, false),
+        last = draft[draft.length - 1],
+        px = s.h && s.h.k == "n" ? s.h.o.x : s.h && s.h.k == "s" ? s.h.x : s.u,
+        py = s.h && s.h.k == "n" ? s.h.o.y : s.h && s.h.k == "s" ? s.h.y : s.v;
+      // the crosshair has not moved (or is on the same node): do not stack
+      // two identical points on top of each other
+      if (s.close) {
+        finish(true);
+        return;
+      }
+      if (last && Math.hypot(last.x - px, last.y - py) * SC() < 3) {
+        msg("pan the map to place the next point");
+        return;
+      }
+      lastClick = null;
+      click(CW / 2, CH / 2, false, false);
+      lastClick = null;
+      return;
+    }
     // still on a node drawn with +: keep drawing instead of asking again
     const p = sel && sel.t == "n" ? selo() : null;
     if (p && p.pm) {
@@ -178,6 +231,13 @@ function plus(mode) {
   if (!need()) return;
   const [u, v] = s2u(CW / 2, CH / 2),
     o = selo();
+
+  // line and area draw actual ways. dropping a bare node here made every
+  // menu choice look exactly like auto.
+  if (mode == "line" || mode == "area") {
+    startShape(mode);
+    return;
+  }
 
   // a point is a point: do not extend a line or insert a node into one
   if (mode == "point") {
@@ -202,7 +262,6 @@ function plus(mode) {
   if (sel && sel.t == "w" && o && sel.at) {
     begin();
     const n = place(sel.at[0], sel.at[1], nearSeg(o, sel.at[0], sel.at[1]));
-    setMT(o, mode);
     setPM(n, mode);
     changed();
     select("n", n.id);
@@ -221,9 +280,7 @@ function plus(mode) {
   if (on) {
     const e = endWay(o),
       used = inWaysList(o.id).length;
-    // line and area continue from an existing node even when it is not an end,
-    // by branching a new way off it
-    if (e || !used || mode != "auto") {
+    if (e || !used) {
       begin();
       const n = place(u, v, h);
       if (e) {
@@ -231,12 +288,10 @@ function plus(mode) {
         if (e.start) e.w.n.unshift(n.id);
         else e.w.n.push(n.id);
         touch(e.w);
-        setMT(e.w, mode);
       } else {
         const wid = nid--;
         rec("w", wid);
         ways.set(wid, { id: wid, v: 0, n: [o.id, n.id], t: {}, st: 2 });
-        setMT(ways.get(wid), mode);
       }
       setPM(n, mode);
       BV++;
@@ -297,6 +352,41 @@ function sheet(v) {
 function rab() {
   const d = $("ab"),
     o = sel ? selo() : null;
+  // while a line or area is being drawn the bar is how it gets finished
+  if (draft.length && (tool == "way" || tool == "area")) {
+    d.hidden = !!sheetOn;
+    if (d.hidden) return;
+    d.textContent = "";
+    const area = tool == "area",
+      min = draft.cont ? 1 : 0;
+    d.append(
+      el("div", {
+        className: "abt",
+        textContent:
+          (area ? "area" : "line") +
+          ": " +
+          draft.length +
+          (draft.length == 1 ? " point" : " points"),
+      }),
+      el("button", { textContent: "finish", onclick: () => finish(area) }),
+      el("button", {
+        textContent: "undo point",
+        disabled: draft.length <= min,
+        onclick: () => {
+          draft.pop();
+          // nothing left to draw: leave the drawing tool instead of sitting
+          // on an empty draft
+          if (!draft.length) setTool("sel");
+          else {
+            draw();
+            rab();
+          }
+        },
+      }),
+      el("button", { textContent: "cancel", onclick: () => setTool("sel") }),
+    );
+    return;
+  }
   d.hidden = !o || sheetOn;
   if (d.hidden) return;
   d.textContent = "";
@@ -356,6 +446,7 @@ function lpick(x, y) {
     u = V.x + (x - CW / 2) / S,
     v = V.y + (y - CH / 2) / S;
   notes.forEach((n) => {
+    if (!n.open && !L.c) return;
     const dx = n.x * S + ox - x,
       dy = n.y * S + oy - y;
     if (dx * dx + dy * dy < rn)

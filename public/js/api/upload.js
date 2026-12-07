@@ -23,20 +23,28 @@ function osc(id) {
     Object.keys(o)
       .map((k) => '<tag k="' + esc(k) + '" v="' + esc(o[k]) + '"/>')
       .join("");
-  const nx = (n) =>
-    '<node id="' +
-    n.id +
-    '"' +
-    (n.id > 0 ? ' version="' + n.v + '"' : "") +
-    ' changeset="' +
-    id +
-    '" lat="' +
-    (+n.lat).toFixed(7) +
-    '" lon="' +
-    (+n.lon).toFixed(7) +
-    '">' +
-    t(n.t) +
-    "</node>";
+  const nx = (n) => {
+    const pos =
+      n.lat !== undefined &&
+      n.lon !== undefined &&
+      Number.isFinite(+n.lat) &&
+      Number.isFinite(+n.lon)
+        ? ' lat="' + (+n.lat).toFixed(7) + '" lon="' + (+n.lon).toFixed(7) + '"'
+        : "";
+    return (
+      '<node id="' +
+      n.id +
+      '"' +
+      (n.id > 0 ? ' version="' + n.v + '"' : "") +
+      ' changeset="' +
+      id +
+      '"' +
+      pos +
+      ">" +
+      t(n.t) +
+      "</node>"
+    );
+  };
   const wx = (w) =>
     '<way id="' +
     w.id +
@@ -218,14 +226,25 @@ function importOsc(s) {
         ty = e.tagName;
       if (id < 0) low = Math.min(low, id - 1);
       if (ty == "node") {
-        const lat = +e.getAttribute("lat"),
-          lon = +e.getAttribute("lon"),
-          n = setPos({ id, v, t, st }, lat, lon);
+        const la = e.getAttribute("lat"),
+          lo = e.getAttribute("lon"),
+          hasPos =
+            la !== null &&
+            lo !== null &&
+            la.trim() !== "" &&
+            lo.trim() !== "" &&
+            Number.isFinite(+la) &&
+            Number.isFinite(+lo),
+          n = hasPos
+            ? setPos({ id, v, t, st }, +la, +lo)
+            : Object.assign(nodes.get(id) || {}, { id, v, t, st });
         nodes.set(id, n);
-        x0 = Math.min(x0, n.x);
-        x1 = Math.max(x1, n.x);
-        y0 = Math.min(y0, n.y);
-        y1 = Math.max(y1, n.y);
+        if (hasPos) {
+          x0 = Math.min(x0, n.x);
+          x1 = Math.max(x1, n.x);
+          y0 = Math.min(y0, n.y);
+          y1 = Math.max(y1, n.y);
+        }
       } else if (ty == "way") {
         ways.set(id, {
           id,

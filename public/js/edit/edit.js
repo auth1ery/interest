@@ -56,6 +56,7 @@ function hit(x, y, tn, ex, all) {
     bd = rn * rn;
   if (tn)
     notes.forEach((n) => {
+      if (!n.open && !L.c) return;
       if (n.x < u - mn || n.x > u + mn || n.y < v - mn || n.y > v + mn) return;
       const dx = n.x * S + ox - x,
         dy = n.y * S + oy - y,
@@ -314,6 +315,7 @@ function undo() {
     // finish() skip the first point of the next line
     if (!draft.length) draft.cont = null;
     draw();
+    rab();
     return;
   }
   const a = hist.pop();
@@ -497,6 +499,10 @@ function zoomSel() {
   const o = selo();
   if (!o || sel.t == "o") return;
   if (sel.t == "n") {
+    if (!Number.isFinite(o.lat) || !Number.isFinite(o.lon)) {
+      msg("no position for this node");
+      return;
+    }
     jump(o.lat, o.lon, Math.max(V.z, 19));
     return;
   }
@@ -614,6 +620,7 @@ function click(x, y, alt, shift) {
   if (last && p.n && last.n == p.n) return;
   draft.push(p);
   draw();
+  rab();
   msg(tool + ": " + draft.length + " points, enter or double-click finishes");
 }
 
@@ -674,6 +681,9 @@ function finish(closed) {
   BV++;
   changed();
   select("w", wid);
+  // on a phone the + menu is the way into drawing: go back to selecting so
+  // the next map tap does not start another way by accident
+  if (MOB()) setTool("sel");
   if (!has(ways.get(wid).t)) openPick();
 }
 
