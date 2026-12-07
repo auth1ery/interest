@@ -22,6 +22,18 @@ addEventListener("resize", size);
 
 if (window.ResizeObserver) new ResizeObserver(size).observe(c);
 
+// the map buttons grow with their labels, so measure them instead of guessing
+// a fixed width for the pane's offset.
+const rcEl = $("rc");
+const fitPane = () =>
+  document.documentElement.style.setProperty(
+    "--rc-w",
+    rcEl.getBoundingClientRect().width + "px",
+  );
+addEventListener("resize", fitPane);
+if (window.ResizeObserver) new ResizeObserver(fitPane).observe(rcEl);
+fitPane();
+
 const acts = {
   mode: (a) => setTool(tool == a ? "sel" : a),
   undo,
