@@ -576,7 +576,7 @@ const modeBtn = () =>
     textContent: tmode == "text" ? "row editor" : "text editor",
     onclick: () => {
       tmode = tmode == "text" ? "rows" : "text";
-      localStorage.setItem("tm", tmode);
+      localStorage.setItem("tgm", tmode);
       rsel();
     },
   });

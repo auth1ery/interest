@@ -322,6 +322,7 @@ function mergeNodes(ids) {
   }
   keep.t = Object.assign({}, ...gone.map((n) => n.t), keep.t);
   touch(keep);
+  const dead = [];
   for (const w of [...ways.values()]) {
     if (w.st == 3 || !w.n.some((i) => gs.has(i))) continue;
     const out = [];
@@ -331,8 +332,13 @@ function mergeNodes(ids) {
     }
     w.n = out;
     touch(w);
-    if (new Set(w.n).size < 2) rmWay(w);
+    if (new Set(w.n).size < 2) dead.push(w);
   }
+  // rmWay also garbage collects the untagged nodes of a deleted way, and it
+  // looks for other users through the spatial index: a way that has not been
+  // rewritten yet still points at the gone nodes, not at keep, so deleting a
+  // collapsed way here would throw away the node the merge is keeping.
+  dead.forEach(rmWay);
   rels.forEach((r) => {
     if (r.st == 3) return;
     let ch = 0;

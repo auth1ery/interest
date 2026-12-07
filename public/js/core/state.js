@@ -88,7 +88,21 @@ let tok = localStorage.getItem("tk") || "",
 let ppick = 0,
   hov = null,
   hk = "",
-  tmode = localStorage.getItem("tm") || "rows";
+  // tag editor layout, kept in its own key. older builds wrote it to "tm",
+  // which telemetry also uses for the error report opt out, so switching to
+  // the text editor silently turned reports back on.
+  tmode = (() => {
+    try {
+      const v = localStorage.getItem("tgm");
+      if (v == "rows" || v == "text") return v;
+      const old = localStorage.getItem("tm");
+      if (old == "rows" || old == "text") {
+        localStorage.setItem("tgm", old);
+        return old;
+      }
+    } catch (e) {}
+    return "rows";
+  })();
 
 let RV = 0,
   batching = 0,
