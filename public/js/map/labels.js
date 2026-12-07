@@ -78,9 +78,24 @@ function poiSprite(ic, col) {
   return s;
 }
 
-function textW(s) {
-  let w = twCache.get(s);
+// the current font size, so switching between the levels of the place
+// hierarchy does not re-parse a font string for every word on every frame
+let fpx = 0;
+
+const useFont = (px) => {
+  if (fpx !== px) {
+    fpx = px;
+    g.font = px + "px monospace";
+  }
+};
+
+function textW(s, px = LSZ) {
+  // widths are only valid for one size now that country, state and city
+  // labels are drawn larger than shops and streets
+  const key = px + "|" + s;
+  let w = twCache.get(key);
   if (w === undefined) {
+    useFont(px);
     w = g.measureText(s).width;
     // a dense view has more than a thousand distinct labels, and clearing the
     // whole cache made every frame re-measure every one of them. drop the
@@ -92,7 +107,7 @@ function textW(s) {
         if (!--n) break;
       }
     }
-    twCache.set(s, w);
+    twCache.set(key, w);
   }
   return w;
 }
@@ -137,6 +152,86 @@ function arrows(w, od, S, ox, oy) {
 const lbl = (t) =>
   t.name || t["name:en"] || t.int_name || t.official_name || t.brand || "";
 
+// label a place in english first, then its local name underneath, e.g.
+// "Germany" over "Deutschland". the second line is skipped when the two are
+// written the same way (most english-speaking places).
+const enName = (t) =>
+  t["name:en"] || t.int_name || t.name || t.official_name || t.brand || "";
+
+const localName = (t) => {
+  const a = enName(t),
+    b = t.name || "";
+  return b && b !== a ? b : "";
+};
+
+// named places: [zoom they start showing at, font scale]. boundaries use the
+// same treatment via admin_level so a country border reads like its country.
+const PLR = {
+  continent: [2, 1.7],
+  country: [2, 1.65],
+  capital: [4, 1.4],
+  state_capital: [6, 1.3],
+  state: [5, 1.45],
+  province: [5, 1.45],
+  region: [6, 1.35],
+  county: [7, 1.25],
+  district: [8, 1.2],
+  municipality: [9, 1.15],
+  city: [9, 1.15],
+  town: [11, 1.05],
+  village: [12, 1],
+  hamlet: [13, 0.95],
+  suburb: [13.5, 0.9],
+  borough: [13.5, 0.9],
+  quarter: [13.5, 0.9],
+  city_district: [14, 0.85],
+  neighbourhood: [14, 0.85],
+  locality: [15, 0.85],
+  island: [11, 1],
+  islet: [13, 0.9],
+};
+
+const ALR = {
+  2: [2, 1.65],
+  3: [4, 1.55],
+  4: [5, 1.45],
+  5: [6, 1.35],
+  6: [7, 1.25],
+  7: [8, 1.15],
+  8: [9, 1.1],
+  9: [12, 1],
+  10: [13.5, 0.9],
+  11: [15, 0.85],
+};
+
+const pstyle = (t) => {
+  if (t.place && PLR[t.place]) return PLR[t.place];
+  const a = +t.admin_level;
+  if (t.boundary == "administrative" && ALR[a]) return ALR[a];
+  return null;
+};
+
+// administrative boundaries usually live on the relation. the label node is
+// the canonical spot, admin_centre is the next best, and a fully loaded ring
+// falls back to its centre.
+function relAnchor(r) {
+  for (const role of ["label", "admin_centre", "admin_center"]) {
+    for (const m of r.m) {
+      if (m.type != "node" || m.role != role) continue;
+      const n = nodes.get(m.ref);
+      if (n) return [n.x, n.y];
+    }
+  }
+  if (typeof rbuild != "function") return null;
+  const rings = rbuild(r);
+  if (!rings.length) return null;
+  const b = r.b;
+  return [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2];
+}
+
+let relLblV = "",
+  relLblCache = new Map();
+
 function labels(S, ox, oy) {
   if (V.z < 16.5 || (!L.l && !L.a)) return;
   const x0 = V.x - CW / 2 / S,
@@ -172,8 +267,10 @@ function labels(S, ox, oy) {
       }
     return true;
   };
-  const word = (s, x, y, ang, col) => {
+  const paint = (s, x, y, ang, col, px) => {
     // arrows() paints its own colour, so set ours per word instead of once
+    useFont(px);
+    g.lineWidth = Math.max(3, px * 0.18);
     g.fillStyle = col;
     g.strokeStyle = halo;
     if (!ang) {
@@ -188,8 +285,29 @@ function labels(S, ox, oy) {
     g.fillText(s, 0, 0);
     g.restore();
   };
+  const word = (s, x, y, ang, col) => paint(s, x, y, ang, col, LSZ);
+  // english on top, local name underneath, both scaled to the place level
+  const stacked = (t, x, y, ang, px) => {
+    const a = enName(t),
+      b = localName(t),
+      sub = b ? Math.max(9, Math.round(px * 0.7)) : 0,
+      w = Math.max(textW(a, px), sub ? textW(b, sub) : 0),
+      h = (sub ? px + sub : px) + 2;
+    if (!free(x - w / 2 - 2, y - h / 2, w + 4, h)) return;
+    g.save();
+    if (ang) {
+      g.translate(x, y);
+      g.rotate(ang);
+      x = y = 0;
+    }
+    if (sub) {
+      paint(a, x, y - sub * 0.5, 0, fg, px);
+      paint(b, x, y + px * 0.5, 0, fg, sub);
+    } else paint(a, x, y, 0, fg, px);
+    g.restore();
+  };
+  fpx = 0;
   g.save();
-  g.font = LSZ + "px monospace";
   g.textAlign = "center";
   g.textBaseline = "middle";
   g.lineJoin = "round";
@@ -211,6 +329,14 @@ function labels(S, ox, oy) {
       if (p) {
         g.drawImage(poiSprite(p[0], p[1]), x - 10, y - 10, 20, 20);
         free(x - 10, y - 10, 20, 20);
+      }
+      const ps = pstyle(n.t);
+      if (ps && enName(n.t)) {
+        // country, state, province, city and the other place levels keep
+        // their own zoom and size instead of sharing the poi label size
+        if (V.z >= ps[0])
+          stacked(n.t, x, y, 0, Math.max(9, Math.round(LSZ * ps[1])));
+        return;
       }
       const s =
         (V.z >= 17.5 && lbl(n.t)) ||
@@ -239,17 +365,29 @@ function labels(S, ox, oy) {
     if (od && t.highway && L.a) arrows(w, od, S, ox, oy);
     if (!L.l) return;
     const ar = isArea(w),
+      ps = pstyle(t),
+      pr = ps && enName(t) ? ps : null;
+    if (pr && V.z < pr[0]) return;
+    let s,
+      px = LSZ,
+      sub = "";
+    if (pr) {
+      s = enName(t);
+      px = Math.max(9, Math.round(LSZ * pr[1]));
+      sub = localName(t);
+    } else
       s = ar
         ? (V.z >= 17 && lbl(t)) || (V.z >= 18 && t["addr:housenumber"]) || ""
         : lbl(t) || t.ref || "";
     if (!s) return;
-    const tw = textW(s);
+    const subPx = sub ? Math.max(9, Math.round(px * 0.7)) : 0,
+      tw = Math.max(textW(s, px), sub ? textW(sub, subPx) : 0);
     if (ar) {
       const cx = ((b[0] + b[2]) / 2) * S + ox,
         cy = ((b[1] + b[3]) / 2) * S + oy;
-      if ((b[2] - b[0]) * S < tw * 0.7 || !free(cx - tw / 2, cy - 7, tw, 14))
-        return;
-      word(s, cx, cy, 0, fg);
+      if ((b[2] - b[0]) * S < tw * 0.7) return;
+      if (pr) stacked(t, cx, cy, 0, px);
+      else if (free(cx - tw / 2, cy - 7, tw, 14)) word(s, cx, cy, 0, fg);
       return;
     }
     let best = null,
@@ -275,9 +413,34 @@ function labels(S, ox, oy) {
     let ang = best[2];
     if (ang > Math.PI / 2) ang -= Math.PI;
     if (ang < -Math.PI / 2) ang += Math.PI;
-    if (free(best[0] - tw / 2, best[1] - 7, tw, 14))
+    if (pr) stacked(t, best[0], best[1], ang, px);
+    else if (free(best[0] - tw / 2, best[1] - 7, tw, 14))
       word(s, best[0], best[1], ang, fg);
   });
+  // country, state, province and city names are usually carried by the
+  // administrative boundary relation, not by a node in the viewport
+  if (L.l) {
+    const rv = BV + "/" + RV;
+    if (rv != relLblV) {
+      relLblV = rv;
+      relLblCache.clear();
+    }
+    rels.forEach((r) => {
+      if (r.st == 3) return;
+      const ps = pstyle(r.t);
+      if (!ps || V.z < ps[0] || !enName(r.t)) return;
+      let a = relLblCache.get(r.id);
+      if (a === undefined) {
+        a = relAnchor(r);
+        relLblCache.set(r.id, a || false);
+      }
+      if (!a) return;
+      const x = a[0] * S + ox,
+        y = a[1] * S + oy;
+      if (x < -60 || x > CW + 60 || y < -60 || y > CH + 60) return;
+      stacked(r.t, x, y, 0, Math.max(9, Math.round(LSZ * ps[1])));
+    });
+  }
   g.restore();
 }
 

@@ -366,6 +366,7 @@ const CL = {
   r: ["#c9c", "#909"],
   o: ["#999", "#666"],
   m: ["#f80", "#e50"],
+  d: ["#c9f", "#839"],
 };
 
 function sty(o) {
@@ -385,6 +386,12 @@ function sty(o) {
             )
           ? 2
           : 3;
+  } else if (t.boundary == "administrative") {
+    // borders are dashed purple in data(): thicker for countries and states,
+    // thinner as the administrative levels get smaller
+    k = "d";
+    const a = +t.admin_level;
+    w = a && a <= 2 ? 4 : a && a <= 4 ? 3 : a && a <= 6 ? 2 : 1;
   } else if (t.building) k = "b";
   else if (t.waterway || t.natural == "water") k = "w";
   else if (t.landuse || t.natural || t.leisure) k = "g";
@@ -776,6 +783,7 @@ function data(S, ox, oy) {
   for (const s of Object.keys(by).sort((a, b) => b.length - a.length)) {
     const ar = s.length > 2;
     g.strokeStyle = CL[s[0]][ci];
+    g.setLineDash(s[0] == "d" ? [7 * z, 5 * z] : []);
     if (ar) {
       // one save/clip/stroke/restore for the whole style group instead of one
       // per area. clipping to the union keeps each halo inside the outlines,
@@ -813,6 +821,7 @@ function data(S, ox, oy) {
     }
     g.stroke();
   }
+  g.setLineDash([]);
   vp.length = vv.length = 0;
   const sv = V.z >= 17.5;
   for (const n of giQueryNodes(x0, y0, x1, y1)) {

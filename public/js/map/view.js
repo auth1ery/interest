@@ -68,6 +68,7 @@ function paint() {
     data(S, ox, oy);
     rdata(S, ox, oy);
   }
+  plow(S, ox, oy);
   labels(S, ox, oy);
   if (L.n) nts(S, ox, oy);
   svDraw(S, ox, oy);

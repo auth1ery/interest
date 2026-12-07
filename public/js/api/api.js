@@ -126,6 +126,7 @@ function doRefresh() {
   if (L.n && V.z >= 12) loadNotes();
   zsBase = m.join(", ");
   zsShow();
+  if (typeof plRefresh == "function") plRefresh();
 }
 
 const pending = () => P.c + P.m + P.d > 0;

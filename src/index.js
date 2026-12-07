@@ -110,7 +110,7 @@ export default {
       "style-src 'self'",
       "img-src 'self' https: data:",
       "media-src 'self' blob: https:",
-      `connect-src 'self' ${org(api, API)} ${org(web, WEB)} ${org(ovu, "https://overpass-api.de/api/interpreter")} https://graph.mapillary.com https://nominatim.openstreetmap.org https://taginfo.openstreetmap.org https://api.rollbar.com https://osmlab.github.io`,
+      `connect-src 'self' ${org(api, API)} ${org(web, WEB)} ${org(ovu, "https://overpass-api.de/api/interpreter")} https://graph.mapillary.com https://nominatim.openstreetmap.org https://taginfo.openstreetmap.org https://api.rollbar.com https://osmlab.github.io https://tiles.versatiles.org`,
       "manifest-src 'self'",
       "worker-src 'self'",
       "base-uri 'none'",
