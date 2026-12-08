@@ -73,12 +73,12 @@ KB_DEF.forEach((a) => (KB_BY_ID[a.id] = a));
 // what a binding does. functions are called at key time, so later scripts
 // (undo, acts, the palette...) are already on the page by then.
 const KB_FN = {
-  point: () => setTool("node"),
-  line: () => setTool("way"),
-  area: () => setTool("area"),
-  rect: () => setTool("rect"),
-  circle: () => setTool("circle"),
-  note: () => setTool("note"),
+  point: () => toolToggle("node"),
+  line: () => toolToggle("way"),
+  area: () => toolToggle("area"),
+  rect: () => toolToggle("rect"),
+  circle: () => toolToggle("circle"),
+  note: () => toolToggle("note"),
   undo: () => undo(),
   redo: () => redo(),
   save: () => acts.save(),

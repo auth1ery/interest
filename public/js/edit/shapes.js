@@ -104,6 +104,12 @@ $("mw").addEventListener("pointermove", () => {
   if (READY && SHP.length) draw();
 });
 
+// choosing the active tool again turns it off. every way of picking a tool
+// (button, number key, command palette) goes through this so they all toggle.
+function toolToggle(t) {
+  setTool(tool == t ? "sel" : t);
+}
+
 function setTool(t) {
   tool = t;
   draft = [];

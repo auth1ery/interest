@@ -35,7 +35,7 @@ if (window.ResizeObserver) new ResizeObserver(fitPane).observe(rcEl);
 fitPane();
 
 const acts = {
-  mode: (a) => setTool(tool == a ? "sel" : a),
+  mode: (a) => toolToggle(a),
   undo,
   redo,
   plus,

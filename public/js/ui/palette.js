@@ -68,7 +68,7 @@ function palCmds() {
     ["rectangle", "4", "rect"],
     ["circle", "5", "circle"],
     ["note", "n", "note"],
-  ].forEach(([l, h, t]) => add("tool: " + l, h, () => setTool(t)));
+  ].forEach(([l, h, t]) => add("tool: " + l, h, () => toolToggle(t)));
   add("tool: select", "esc", () => setTool("sel"));
   add("measure", "k", measToggle);
   add("undo", "ctrl+z", undo);
