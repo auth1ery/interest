@@ -393,9 +393,7 @@ function nudge(dx, dy) {
   offSave();
   offIn();
   draw();
-  msg(
-    "imagery offset " + OFFS[src][0] + " m east, " + OFFS[src][1] + " m north",
-  );
+  msg(t("imagery.offset_msg", { east: OFFS[src][0], north: OFFS[src][1] }));
 }
 
 const CL = {

@@ -29,42 +29,42 @@ const SET_KEY = "prefs";
 // working; chords keep shift, which is how undo and redo stay apart.
 
 const KB_DEF = [
-  { id: "point", n: "point tool", g: "tools", keys: ["1"] },
-  { id: "line", n: "line tool", g: "tools", keys: ["2"] },
-  { id: "area", n: "area tool", g: "tools", keys: ["3"] },
-  { id: "rect", n: "rectangle tool", g: "tools", keys: ["4"] },
-  { id: "circle", n: "circle tool", g: "tools", keys: ["5"] },
-  { id: "note", n: "note tool", g: "tools", keys: ["n"] },
-  { id: "undo", n: "undo", g: "editing", keys: ["ctrl+z"] },
-  { id: "redo", n: "redo", g: "editing", keys: ["ctrl+shift+z", "ctrl+y"] },
-  { id: "save", n: "save", g: "editing", keys: ["ctrl+s", "ctrl+shift+s"] },
-  { id: "copy", n: "copy tags", g: "editing", keys: ["ctrl+c", "ctrl+shift+c"] },
-  { id: "paste", n: "paste tags", g: "editing", keys: ["ctrl+v", "ctrl+shift+v"] },
-  { id: "presets", n: "choose preset", g: "editing", keys: ["p"] },
-  { id: "zoomsel", n: "zoom to selection", g: "editing", keys: ["z"] },
-  { id: "continue", n: "continue line", g: "editing", keys: ["a"] },
-  { id: "split", n: "split line", g: "editing", keys: ["x"] },
-  { id: "disconnect", n: "disconnect", g: "editing", keys: ["d"] },
-  { id: "reverse", n: "reverse line", g: "editing", keys: ["v"] },
-  { id: "straighten", n: "straighten", g: "editing", keys: ["s"] },
-  { id: "circularize", n: "circularize", g: "editing", keys: ["o"] },
-  { id: "square", n: "square", g: "editing", keys: ["q"] },
-  { id: "move", n: "move", g: "editing", keys: ["m"] },
-  { id: "join", n: "join", g: "editing", keys: ["j"] },
-  { id: "merge", n: "merge nodes", g: "editing", keys: ["c"] },
-  { id: "extract", n: "extract", g: "editing", keys: ["e"] },
-  { id: "rotate", n: "rotate", g: "editing", keys: ["r"] },
-  { id: "multiselect", n: "multi select", g: "editing", keys: ["l"] },
-  { id: "search", n: "search data", g: "map", keys: ["/"] },
-  { id: "measure", n: "measure", g: "map", keys: ["k"] },
-  { id: "autocomplete", n: "line autocomplete", g: "map", keys: ["t"] },
-  { id: "wireframe", n: "wireframe", g: "map", keys: ["w"] },
-  { id: "imagery", n: "imagery panel", g: "map", keys: ["b"] },
-  { id: "data", n: "data panel", g: "map", keys: ["f"] },
-  { id: "help", n: "help", g: "map", keys: ["h"] },
-  { id: "zoomin", n: "zoom in", g: "map", keys: ["=", "+"] },
-  { id: "zoomout", n: "zoom out", g: "map", keys: ["-", "_"] },
-  { id: "palette", n: "command palette", g: "map", keys: ["ctrl+k"] },
+  { id: "point", n: "action.point_tool", g: "tools", keys: ["1"] },
+  { id: "line", n: "action.line_tool", g: "tools", keys: ["2"] },
+  { id: "area", n: "action.area_tool", g: "tools", keys: ["3"] },
+  { id: "rect", n: "action.rect_tool", g: "tools", keys: ["4"] },
+  { id: "circle", n: "action.circle_tool", g: "tools", keys: ["5"] },
+  { id: "note", n: "action.note_tool", g: "tools", keys: ["n"] },
+  { id: "undo", n: "app.undo", g: "editing", keys: ["ctrl+z"] },
+  { id: "redo", n: "app.redo", g: "editing", keys: ["ctrl+shift+z", "ctrl+y"] },
+  { id: "save", n: "action.save", g: "editing", keys: ["ctrl+s", "ctrl+shift+s"] },
+  { id: "copy", n: "action.copy_tags", g: "editing", keys: ["ctrl+c", "ctrl+shift+c"] },
+  { id: "paste", n: "action.paste_tags", g: "editing", keys: ["ctrl+v", "ctrl+shift+v"] },
+  { id: "presets", n: "action.preset", g: "editing", keys: ["p"] },
+  { id: "zoomsel", n: "action.zoom_sel", g: "editing", keys: ["z"] },
+  { id: "continue", n: "action.continue", g: "editing", keys: ["a"] },
+  { id: "split", n: "action.split", g: "editing", keys: ["x"] },
+  { id: "disconnect", n: "action.disconnect", g: "editing", keys: ["d"] },
+  { id: "reverse", n: "action.reverse", g: "editing", keys: ["v"] },
+  { id: "straighten", n: "action.straighten", g: "editing", keys: ["s"] },
+  { id: "circularize", n: "action.circularize", g: "editing", keys: ["o"] },
+  { id: "square", n: "action.square", g: "editing", keys: ["q"] },
+  { id: "move", n: "action.move", g: "editing", keys: ["m"] },
+  { id: "join", n: "action.join", g: "editing", keys: ["j"] },
+  { id: "merge", n: "action.merge", g: "editing", keys: ["c"] },
+  { id: "extract", n: "action.extract", g: "editing", keys: ["e"] },
+  { id: "rotate", n: "action.rotate", g: "editing", keys: ["r"] },
+  { id: "multiselect", n: "action.multiselect", g: "editing", keys: ["l"] },
+  { id: "search", n: "action.search", g: "map", keys: ["/"] },
+  { id: "measure", n: "action.measure", g: "map", keys: ["k"] },
+  { id: "autocomplete", n: "action.autocomplete", g: "map", keys: ["t"] },
+  { id: "wireframe", n: "action.wireframe", g: "map", keys: ["w"] },
+  { id: "imagery", n: "action.imagery_panel", g: "map", keys: ["b"] },
+  { id: "data", n: "action.data_panel", g: "map", keys: ["f"] },
+  { id: "help", n: "tb.help", g: "map", keys: ["h"] },
+  { id: "zoomin", n: "action.zoom_in", g: "map", keys: ["=", "+"] },
+  { id: "zoomout", n: "action.zoom_out", g: "map", keys: ["-", "_"] },
+  { id: "palette", n: "action.palette", g: "map", keys: ["ctrl+k"] },
 ];
 
 const KB_BY_ID = {};
@@ -107,10 +107,7 @@ const KB_FN = {
   rotate: () => xform("rot"),
   multiselect: () => {
     MSMODE = !MSMODE;
-    msg(
-      "multi select " +
-        (MSMODE ? "on, drag to lasso, click to toggle" : "off, use shift"),
-    );
+    msg(t(MSMODE ? "settings.multiselect_on" : "settings.multiselect_off"));
   },
   search: () => focusSearch(),
   measure: () => measToggle(),
@@ -145,26 +142,26 @@ function kbCombo(e) {
 // ---- colour options ----------------------------------------------------
 
 const SET_COL_DEFS = [
-  { id: "bg", n: "window background", g: "interface" },
-  { id: "fg", n: "text", g: "interface" },
-  { id: "panel", n: "panels and popups", g: "interface" },
-  { id: "border", n: "borders", g: "interface" },
-  { id: "field", n: "buttons and inputs", g: "interface" },
-  { id: "accent", n: "links and accents", g: "interface" },
-  { id: "sel", n: "selection", g: "map" },
-  { id: "draft", n: "drawing geometry", g: "map" },
-  { id: "hover", n: "hover highlight", g: "map" },
-  { id: "noteOpen", n: "open notes", g: "map" },
-  { id: "noteClosed", n: "closed notes", g: "map" },
-  { id: "road", n: "roads", g: "map" },
-  { id: "building", n: "buildings", g: "map" },
-  { id: "water", n: "water", g: "map" },
-  { id: "green", n: "landuse and green", g: "map" },
-  { id: "rail", n: "railways", g: "map" },
-  { id: "wayBorder", n: "administrative borders", g: "map" },
-  { id: "other", n: "other ways", g: "map" },
-  { id: "node", n: "untagged nodes", g: "map" },
-  { id: "nodeTagged", n: "tagged nodes", g: "map" },
+  { id: "bg", n: "colour.bg", g: "interface" },
+  { id: "fg", n: "colour.fg", g: "interface" },
+  { id: "panel", n: "colour.panel", g: "interface" },
+  { id: "border", n: "colour.border", g: "interface" },
+  { id: "field", n: "colour.field", g: "interface" },
+  { id: "accent", n: "colour.accent", g: "interface" },
+  { id: "sel", n: "colour.sel", g: "map" },
+  { id: "draft", n: "colour.draft", g: "map" },
+  { id: "hover", n: "colour.hover", g: "map" },
+  { id: "noteOpen", n: "colour.note_open", g: "map" },
+  { id: "noteClosed", n: "colour.note_closed", g: "map" },
+  { id: "road", n: "colour.road", g: "map" },
+  { id: "building", n: "colour.building", g: "map" },
+  { id: "water", n: "colour.water", g: "map" },
+  { id: "green", n: "colour.green", g: "map" },
+  { id: "rail", n: "colour.rail", g: "map" },
+  { id: "wayBorder", n: "colour.border_admin", g: "map" },
+  { id: "other", n: "colour.other", g: "map" },
+  { id: "node", n: "colour.node", g: "map" },
+  { id: "nodeTagged", n: "colour.node_tagged", g: "map" },
 ];
 
 const SET_IDS = SET_COL_DEFS.map((c) => c.id);
@@ -361,7 +358,7 @@ const KB_FIXED = new Set([
 function kbSet(id, combo) {
   if (!KB_BY_ID[id] || !combo) return false;
   if (KB_FIXED.has(combo)) {
-    msg(combo + " is always used by the editor, pick another key");
+    msg(t("settings.key_fixed", { key: combo }));
     return false;
   }
   const eff = kbEffective(),
@@ -449,12 +446,12 @@ const setResize = () => {
 function setCapture(id, btn) {
   // moving to another row while a capture is armed: put the old button back
   if (KCAP_BTN && KCAP_BTN !== btn) {
-    KCAP_BTN.textContent = "change";
+    KCAP_BTN.textContent = t("settings.change");
     KCAP_BTN.classList.remove("cap");
   }
   KCAP = id;
   KCAP_BTN = btn;
-  btn.textContent = "press a key...";
+  btn.textContent = t("settings.press_key");
   btn.classList.add("cap");
 }
 
@@ -486,7 +483,7 @@ addEventListener(
     const id = KCAP;
     KCAP = "";
     KCAP_BTN = null;
-    if (kbSet(id, c)) msg("key set: " + c, true);
+    if (kbSet(id, c)) msg(t("settings.key_set", { key: c }), true);
     rsettings();
   },
   true,
@@ -504,8 +501,8 @@ function setColorRow(c) {
       autocomplete: "off",
     }),
     auto = el("button", {
-      textContent: "auto",
-      title: "follow the theme",
+      textContent: t("settings.auto"),
+      title: t("settings.auto_title"),
       onclick: () => {
         delete SET.colors[c.id];
         setSave();
@@ -525,7 +522,7 @@ function setColorRow(c) {
     const v = hx.value.trim().toLowerCase();
     if (!/^#[0-9a-f]{6}$/.test(v)) {
       hx.value = SET.colors[c.id] || setAutoColor(c.id);
-      msg("colours look like #00ff88");
+      msg(t("settings.colour_bad"));
       return;
     }
     SET.colors[c.id] = v;
@@ -537,7 +534,7 @@ function setColorRow(c) {
   return el(
     "div",
     { className: "setrow" },
-    el("span", { className: "setlbl", textContent: c.n }),
+    el("span", { className: "setlbl", textContent: t(c.n) }),
     sw,
     hx,
     auto,
@@ -547,13 +544,13 @@ function setColorRow(c) {
 function setKeyRow(a) {
   const list = SET.keys[a.id] ? [SET.keys[a.id]] : a.keys,
     btn = el("button", {
-      textContent: "change",
+      textContent: t("settings.change"),
       onclick: () => setCapture(a.id, btn),
     });
   const row = el(
     "div",
     { className: "setrow" },
-    el("span", { className: "setlbl", textContent: a.n }),
+    el("span", { className: "setlbl", textContent: t(a.n) }),
     el("kbd", { textContent: list.join(" / ") }),
     btn,
   );
@@ -561,7 +558,7 @@ function setKeyRow(a) {
     row.append(
       el("button", {
         textContent: "×",
-        title: "back to the default key",
+        title: t("settings.default_key"),
         onclick: () => {
           kbReset(a.id);
           rsettings();
@@ -575,8 +572,8 @@ function setChoice(label, value, options, onpick) {
   const s = el(
     "select",
     { onchange: () => onpick(s.value) },
-    ...options.map(([v, t]) =>
-      el("option", { value: v, textContent: t, selected: v == value }),
+    ...options.map(([v, txt]) =>
+      el("option", { value: v, textContent: txt, selected: v == value }),
     ),
   );
   return el(
@@ -614,10 +611,24 @@ function rsettings() {
   const sc = $("pane").scrollTop;
   d.textContent = "";
 
+  d.append(
+    setChoice(
+      t("settings.language"),
+      i18nLang,
+      [
+        ["en", "english"],
+        ["fr", "français"],
+        ["ja", "日本語"],
+      ],
+      (v) => setLang(v),
+    ),
+    el("br"),
+  );
+
   // appearance
   const ui = el("div"),
     mp = el("div"),
-    themeBtn = el("button", { textContent: "cycle theme" });
+    themeBtn = el("button", { textContent: t("settings.cycle_theme") });
   themeBtn.setAttribute("data-a", "theme");
   SET_COL_DEFS.filter((c) => c.g == "interface").forEach((c) =>
     ui.append(setColorRow(c)),
@@ -629,20 +640,19 @@ function rsettings() {
     el(
       "details",
       { open: true },
-      el("summary", { textContent: "colours" }),
+      el("summary", { textContent: t("settings.colours") }),
       el("div", null, el("small", {
         className: "setnote",
-        textContent:
-          "leave a colour on auto to follow the theme. map colours paint the canvas.",
+        textContent: t("settings.colours_note"),
       })),
-      el("b", { textContent: "interface" }),
+      el("b", { textContent: t("settings.interface") }),
       ui,
-      el("b", { textContent: "map" }),
+      el("b", { textContent: t("settings.map") }),
       mp,
       el("br"),
       themeBtn,
       el("button", {
-        textContent: "reset all colours",
+        textContent: t("settings.reset_colours"),
         onclick: () => {
           SET.colors = {};
           setSave();
@@ -657,22 +667,21 @@ function rsettings() {
   // key bindings
   const kb = el("div");
   ["tools", "editing", "map"].forEach((g) => {
-    kb.append(el("b", { textContent: g }));
+    kb.append(el("b", { textContent: t("settings.group_" + g) }));
     KB_DEF.filter((a) => a.g == g).forEach((a) => kb.append(setKeyRow(a)));
   });
   d.append(
     el(
       "details",
       { open: true },
-      el("summary", { textContent: "key bindings" }),
+      el("summary", { textContent: t("settings.keys") }),
       el("div", null, el("small", {
         className: "setnote",
-        textContent:
-          "click change, then press the new key. escape cancels. a key already in use is swapped with the other action.",
+        textContent: t("settings.keys_note"),
       })),
       kb,
       el("button", {
-        textContent: "reset all keys",
+        textContent: t("settings.reset_keys"),
         onclick: () => {
           SET.keys = {};
           setSave();
@@ -682,14 +691,15 @@ function rsettings() {
       }),
       el("small", {
         className: "setnote",
-        textContent:
-          "fixed keys: escape cancel, enter finish, tab accept, space add point, delete remove, arrows pan.",
+        textContent: t("settings.fixed_keys"),
       }),
     ),
   );
 
   // layout
-  const wlab = el("small", { textContent: SET.layout.width + " em" }),
+  const wlab = el("small", {
+      textContent: t("settings.width_value", { n: SET.layout.width }),
+    }),
     wr = el("input", {
       type: "range",
       min: 16,
@@ -698,7 +708,7 @@ function rsettings() {
       value: SET.layout.width,
       oninput: (e) => {
         SET.layout.width = +e.target.value;
-        wlab.textContent = SET.layout.width + " em";
+        wlab.textContent = t("settings.width_value", { n: SET.layout.width });
         setChanged();
       },
     });
@@ -706,20 +716,19 @@ function rsettings() {
     el(
       "details",
       { open: true },
-      el("summary", { textContent: "layout" }),
+      el("summary", { textContent: t("settings.layout") }),
       el("div", null,
         el("small", {
           className: "setnote",
-          textContent:
-            "sidebar, toolbar and panel layout apply on wide screens. the phone layout stays as it is.",
+          textContent: t("settings.layout_note"),
         }),
         setChoice(
-          "sidebar",
+          t("settings.sidebar"),
           SET.layout.sidebar,
           [
-            ["left", "left"],
-            ["right", "right"],
-            ["hidden", "hidden"],
+            ["left", t("settings.left")],
+            ["right", t("settings.right")],
+            ["hidden", t("settings.hidden")],
           ],
           (v) => {
             SET.layout.sidebar = v;
@@ -729,32 +738,32 @@ function rsettings() {
         el(
           "div",
           { className: "setrow" },
-          el("span", { className: "setlbl", textContent: "sidebar width" }),
+          el("span", { className: "setlbl", textContent: t("settings.sidebar_width") }),
           wr,
           wlab,
         ),
         setChoice(
-          "panel side",
+          t("settings.panel_side"),
           SET.layout.panel,
           [
-            ["right", "right"],
-            ["left", "left"],
+            ["right", t("settings.right")],
+            ["left", t("settings.left")],
           ],
           (v) => {
             SET.layout.panel = v;
             setChanged();
           },
         ),
-        setCheck("top toolbar", SET.layout.topbar, (v) => {
+        setCheck(t("settings.top_toolbar"), SET.layout.topbar, (v) => {
           SET.layout.topbar = v;
           setChanged();
         }),
-        setCheck("status footer", SET.layout.footer, (v) => {
+        setCheck(t("settings.status_footer"), SET.layout.footer, (v) => {
           SET.layout.footer = v;
           setChanged();
         }),
         el("button", {
-          textContent: "reset layout",
+          textContent: t("settings.reset_layout"),
           onclick: () => {
             SET.layout = Object.assign({}, SET_LAYOUT_DEF);
             setChanged();
@@ -771,12 +780,12 @@ function rsettings() {
       { className: "setrow" },
       el("small", {
         className: "setnote",
-        textContent: "settings are saved on this device.",
+        textContent: t("settings.saved"),
       }),
       el("button", {
-        textContent: "reset everything",
+        textContent: t("settings.reset_all"),
         onclick: () => {
-          if (!confirm("reset every colour, key and layout setting?")) return;
+          if (!confirm(t("settings.reset_confirm"))) return;
           SET.colors = {};
           SET.keys = {};
           SET.layout = Object.assign({}, SET_LAYOUT_DEF);

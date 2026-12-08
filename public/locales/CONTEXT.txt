@@ -1,0 +1,63 @@
+app.back: button that leaves the save screen, returns to the selection
+app.clear: button that clears the measured line
+app.close: button that closes the side panel
+app.done: same as app.close, shown on phones
+app.finish: button that ends drawing a line or area
+app.save: save button, the number in brackets is the count of unsaved changes
+app.undo_point: button that removes the last point of a line being drawn
+cmt.default: default changeset comment when no object has tags
+cmt.part: one line of a generated changeset comment, for example "add: cafe (2)"
+colour.accent: colour setting label, the colour of links
+colour.fg: colour setting label, the colour of text
+colour.green: colour setting label, landuse areas
+colour.note_open: colour setting label, the colour of open notes
+colour.sel: colour setting label, the colour of the current selection
+ds.delete_confirm: native confirmation before deleting a saved script
+ds.done: toast after a run, + created, ~ changed, - deleted
+ds.err: heading over the script console, the run stopped and nothing was kept
+ds.failed: toast after a run that stopped on an error
+ds.run_named: sidebar button that runs a saved script
+ds.saved: toast after saving a script, followed by the script name
+ds.summary: line above the script console, + created, ~ changed, - deleted
+ds.tab_docs: tab of the script pane, the built in documentation
+ds.tab_saved: tab of the script pane, the scripts saved in this browser
+ds.title: name of the scripting language, keep as is
+ds.undo_run: button that undoes everything the last run changed
+find.matches: number of objects matching a search, for example "12 matches"
+guide.wiki: link text that opens the openstreetmap wiki page for a tag
+hist.in: preposition in "last edited by someone, in changeset 123"
+imagery.dim: checkbox label, the verb to dim the imagery layer
+imagery.more: button that shows more imagery sources
+imagery.labels: checkbox label, names drawn on the map
+note.open: note status, adjective, opposite of note.closed
+object.n: object kind "node", used inside sentences like "node 1234"
+object.r: object kind "relation"
+object.w: object kind "way"
+panel.changes: panel heading, the changes made to the selected object
+panel.closed: way state, adjective, a closed loop
+panel.open: way state, adjective, an open line
+panel.issues: panel heading, problems found by the validator
+panel.scripts: panel heading, saved scripts that fit the selected object
+player.repeat: repeat mode button, the state is off, all or one
+player.shuffle: shuffle button, the state is on or off
+settings.group_map: heading above the map key bindings
+settings.group_tools: heading above the drawing tool key bindings
+settings.map: heading above the map colour settings
+settings.interface: heading above the interface colour settings
+sidebar.version: object version, for example "v3"
+tags.add_tag: button that adds an empty tag row, the value is "+ tag"
+tool.rect: drawing tool that makes a rectangular building
+tool.sel: the select tool, not a noun
+tut.ch_areas: chapter name, a real fenced area in the park
+tut.ch_buildings: chapter name, a building in the park
+tut.ch_footpath: chapter name, the walkthrough draws a new line
+tut.ch_lines: chapter name, the street the walkthrough edits
+tut.ch_points: chapter name, a tree in the park
+tut.hint_bar_tags: bar is the row of buttons under the map on phones
+tut.hint_changed_panel: the changes panel in the sidebar
+tut.hint_line_button: point 1 is the button for the node tool
+tut.hint_sheet_crosshair: sheet is the panel that slides up on phones
+tut.hint_undo_redo: refers to the undo button and to ctrl+z
+tut.offer_body: offer card, bishop city park is a real place in california
+tut.step: header of the walkthrough card, name is the chapter title
+val.issues: validator heading, a list of problems

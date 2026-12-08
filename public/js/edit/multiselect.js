@@ -155,7 +155,7 @@ function msDist(ax) {
   if (!need()) return;
   const u = msUnits();
   if (u.length < 3) {
-    msg("distribute needs 3+ objects");
+    msg(t("ms.distribute_need"));
     return;
   }
   const i0 = ax == "h" ? 0 : 1,
@@ -185,7 +185,7 @@ function startMove() {
   if ((MS.size < 2 && (!selo() || sel.t == "o")) || !need()) return;
   moveObj = 1;
   c.style.cursor = "move";
-  msg("drag anywhere to move the selection, esc cancels");
+  msg(t("ms.start_move"));
 }
 
 function msFix() {
@@ -242,7 +242,7 @@ function lassoDone() {
     add.add("n" + n.id);
   });
   if (!add.size) {
-    msg("nothing inside the lasso");
+    msg(t("ms.lasso_empty"));
     return;
   }
   if (!MS.size && sel && (sel.t == "n" || sel.t == "w")) MS.add(sel.t + sel.id);
@@ -299,7 +299,7 @@ function mergeNodes(ids) {
   if (!need()) return;
   const ns = ids.map((i) => nodes.get(i)).filter((n) => n && n.st != 3);
   if (ns.length < 2) {
-    msg("merge needs 2+ nodes");
+    msg(t("ms.merge_need"));
     return;
   }
   const keep =
@@ -361,7 +361,7 @@ function mergeNodes(ids) {
 function msMerge() {
   const ids = [...MS].filter((k) => k[0] == "n").map((k) => +k.slice(1));
   if (ids.length < 2) {
-    msg("select 2+ nodes with shift click or lasso");
+    msg(t("ms.select_two"));
     return;
   }
   mergeNodes(ids);
@@ -387,36 +387,36 @@ function rmulti(d, back) {
   d.append(
     back,
     " ",
-    MS.size + " selected",
+    t("ms.selected", { n: MS.size }),
     el("br"),
-    row("align", [
-      ["left", () => msAlign("l")],
-      ["right", () => msAlign("r")],
-      ["top", () => msAlign("t")],
-      ["bottom", () => msAlign("b")],
-      ["h center", () => msAlign("h")],
-      ["v center", () => msAlign("v")],
+    row(t("ms.align"), [
+      [t("ms.left"), () => msAlign("l")],
+      [t("ms.right"), () => msAlign("r")],
+      [t("ms.top"), () => msAlign("t")],
+      [t("ms.bottom"), () => msAlign("b")],
+      [t("ms.h_center"), () => msAlign("h")],
+      [t("ms.v_center"), () => msAlign("v")],
     ]),
-    row("distribute", [
-      ["horizontal", () => msDist("h")],
-      ["vertical", () => msDist("v")],
+    row(t("ms.distribute"), [
+      [t("ms.horizontal"), () => msDist("h")],
+      [t("ms.vertical"), () => msDist("v")],
     ]),
-    row("shape", [
-      ["square", () => batch(() => eachSel("w", square))],
-      ["circularize", () => batch(() => eachSel("w", circularize))],
-      ["straighten", () => batch(() => eachSel("w", straighten))],
-      ["reverse", () => batch(() => eachSel("w", reverse))],
-      ["align in line", () => alignLine(msNodes())],
+    row(t("ms.shape"), [
+      [t("action.square"), () => batch(() => eachSel("w", square))],
+      [t("action.circularize"), () => batch(() => eachSel("w", circularize))],
+      [t("action.straighten"), () => batch(() => eachSel("w", straighten))],
+      [t("ops.reverse"), () => batch(() => eachSel("w", reverse))],
+      [t("ops.align"), () => alignLine(msNodes())],
     ]),
-    row("transform", [
-      ["move", startMove],
-      ["rotate", () => xform("rot")],
-      ["scale", () => xform("scale")],
+    row(t("ms.transform"), [
+      [t("action.move"), startMove],
+      [t("action.rotate"), () => xform("rot")],
+      [t("ops.scale"), () => xform("scale")],
     ]),
-    row("edit", [
-      ["merge nodes", msMerge],
+    row(t("ms.edit"), [
+      [t("action.merge"), msMerge],
       [
-        "paste tags",
+        t("action.paste_tags"),
         () =>
           batch(() => {
             const ks = [...MS];
@@ -424,7 +424,7 @@ function rmulti(d, back) {
             eachSel("w", pasteTags, ks);
           }),
       ],
-      ["delete", delAll],
+      [t("app.delete"), delAll],
     ]),
   );
 }

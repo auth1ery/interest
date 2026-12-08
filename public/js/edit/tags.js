@@ -28,27 +28,27 @@ function applyTags() {
   const o = selo(),
     ta = $("tg");
   if (!o || !ta || sel.t == "o" || !need()) return;
-  const t = {};
+  const nt = {};
   for (const l of ta.value.split("\n")) {
     const x = l.trim();
     if (!x) continue;
     const i = x.indexOf("=");
     if (i < 1 || i == x.length - 1) {
-      msg("bad tag line: " + x);
+      msg(t("tags.bad_line", { line: x }), 0, 1);
       return;
     }
     const k = x.slice(0, i).trim(),
       v = x.slice(i + 1).trim();
     if (k.length > 255 || v.length > 255) {
-      msg("tag too long: " + k);
+      msg(t("tags.too_long", { key: k }), 0, 1);
       return;
     }
-    t[k] = v;
+    nt[k] = v;
   }
-  if (txt(t) == txt(o.t)) return;
+  if (txt(nt) == txt(o.t)) return;
   snap([[sel.t, o.id]]);
-  rememberTags(o.t, t);
-  o.t = t;
+  rememberTags(o.t, nt);
+  o.t = nt;
   touch(o);
   changed(true);
   updHead();
@@ -99,12 +99,12 @@ function fieldSet(k, v) {
   if (!o || sel.t == "o" || !need()) return;
   v = v.trim();
   if ((o.t[k] || "") == v) return;
-  const t = Object.assign({}, o.t);
-  if (v) t[k] = v;
-  else delete t[k];
-  rememberTags(o.t, t);
+  const nt = Object.assign({}, o.t);
+  if (v) nt[k] = v;
+  else delete nt[k];
+  rememberTags(o.t, nt);
   snap([[sel.t, o.id]]);
-  o.t = t;
+  o.t = nt;
   touch(o);
   changed(true);
   syncRows();
@@ -152,7 +152,7 @@ function rfields(d, o) {
     el(
       "details",
       { open: true },
-      el("summary", { textContent: "fields" }),
+      el("summary", { textContent: t("tags.fields") }),
       box,
     ),
   );
@@ -171,7 +171,7 @@ function rrecent(d, o) {
     el(
       "div",
       null,
-      el("small", { textContent: "recent: " }),
+      el("small", { textContent: t("tags.recent") + " " }),
       ...r.map((s) =>
         el("button", {
           textContent: s,
@@ -189,20 +189,20 @@ function commitRows() {
   const o = selo(),
     box = $("tr");
   if (!o || !box || sel.t == "o" || !need()) return;
-  const t = {};
+  const nt = {};
   for (const r of box.children) {
     const k = r.children[0].value.trim(),
       v = r.children[1].value.trim();
     if (k.length > 255 || v.length > 255) {
-      msg("tag too long: " + k.slice(0, 30));
+      msg(t("tags.too_long", { key: k.slice(0, 30) }), 0, 1);
       return;
     }
-    if (k && v) t[k] = v;
+    if (k && v) nt[k] = v;
   }
-  if (txt(t) == txt(o.t)) return;
-  rememberTags(o.t, t);
+  if (txt(nt) == txt(o.t)) return;
+  rememberTags(o.t, nt);
   snap([[sel.t, o.id]]);
-  o.t = t;
+  o.t = nt;
   touch(o);
   changed(true);
   updHead();
@@ -359,7 +359,7 @@ function rpick(d, o) {
     q = el("input", {
       id: "ps",
       size: 28,
-      placeholder: "search presets: cafe, bench, path...",
+      placeholder: t("tags.search_presets"),
     }),
     list = el("div");
   let pi = 0;
@@ -400,7 +400,7 @@ function rpick(d, o) {
         );
       m.sort((a, b) => sw(b) - sw(a));
       m.slice(0, 40).forEach((p) => list.append(row(p, 1)));
-      if (!m.length) list.append("no match, use the tag editor below");
+      if (!m.length) list.append(t("tags.no_match"));
       return;
     }
     const rec = recent()
@@ -411,7 +411,7 @@ function rpick(d, o) {
         el(
           "details",
           { open: true },
-          el("summary", { textContent: "recent" }),
+          el("summary", { textContent: t("tags.recent_title") }),
           el("div", null, ...rec.map((p) => row(p))),
         ),
       );
@@ -455,50 +455,53 @@ function rpick(d, o) {
 
 function issues(o) {
   const r = [],
-    t = o.t;
-  if (!has(t)) {
-    r.push({ m: "no tags yet, pick a preset" });
+    tg = o.t;
+  if (!has(tg)) {
+    r.push({ m: t("tags.no_tags") });
     return r;
   }
-  for (const k in t) {
-    const v = t[k],
+  for (const k in tg) {
+    const v = tg[k],
       kv = k + "=" + v;
     if (DEP[kv])
       r.push({
-        m: kv + " is deprecated, use " + DEP[kv].replace(/,/g, " + "),
+        m: t("tags.deprecated", {
+          kv,
+          use: DEP[kv].replace(/,/g, " + "),
+        }),
         k,
         fix: DEP[kv],
       });
     if (/[A-Z\s]/.test(k))
-      r.push({ m: "key '" + k + "' has capitals or spaces" });
+      r.push({ m: t("tags.capitals", { key: k }) });
     if (NUMK[k] && !NUMK[k].test(v))
-      r.push({ m: k + " should be a number, got '" + v + "'" });
+      r.push({ m: t("tags.number", { key: k, value: v }) });
     if (ENUM[k] && !ENUM[k].includes(v) && !v.includes(";"))
-      r.push({ m: kv + " is unusual, expected " + ENUM[k].join(", ") });
+      r.push({ m: t("tags.unusual", { kv, values: ENUM[k].join(", ") }) });
   }
-  if (sel.t == "w" && t.building && o.n[0] != o.n[o.n.length - 1])
-    r.push({ m: "a building should be a closed loop" });
+  if (sel.t == "w" && tg.building && o.n[0] != o.n[o.n.length - 1])
+    r.push({ m: t("tags.building_closed") });
   if (sel.t == "r") {
-    if (!t.type) r.push({ m: "relations need a type tag" });
+    if (!tg.type) r.push({ m: t("tags.rel_type") });
     if (
-      t.type == "multipolygon" &&
+      tg.type == "multipolygon" &&
       o.m.some((m) => m.role != "outer" && m.role != "inner")
     )
-      r.push({ m: "multipolygon members need role outer or inner" });
+      r.push({ m: t("tags.multipolygon_role") });
   }
   return r;
 }
 
 function applyFix(o, k, fix) {
   if (!need()) return;
-  const t = Object.assign({}, o.t);
-  delete t[k];
+  const nt = Object.assign({}, o.t);
+  delete nt[k];
   fix.split(",").forEach((x) => {
     const i = x.indexOf("=");
-    t[x.slice(0, i)] = x.slice(i + 1);
+    nt[x.slice(0, i)] = x.slice(i + 1);
   });
   snap([[sel.t, o.id]]);
-  o.t = t;
+  o.t = nt;
   touch(o);
   changed();
 }
@@ -512,11 +515,13 @@ function updHead() {
   ph.textContent = "";
   ph.append(
     el("br"),
-    "preset: ",
-    el("b", { textContent: p ? p.l : has(o.t) ? "custom" : "none" }),
+    t("tags.preset_label") + " ",
+    el("b", {
+      textContent: p ? p.l : has(o.t) ? t("tags.custom") : t("tags.none"),
+    }),
     p ? " (" + p.c.toLowerCase() + ") " : " ",
     el("button", {
-      textContent: ppick ? "hide presets" : "change preset",
+      textContent: t(ppick ? "tags.hide_presets" : "tags.change_preset"),
       onclick: () => {
         if (ppick) {
           ppick = 0;
@@ -535,7 +540,7 @@ function updHead() {
     if (i.fix)
       row.append(
         el("button", {
-          textContent: "fix",
+          textContent: t("tags.fix"),
           onclick: () => applyFix(o, i.k, i.fix),
         }),
       );
@@ -551,11 +556,17 @@ function trow(box, k, v) {
     },
     ki = el(
       "input",
-      Object.assign({ className: "k", value: k, placeholder: "key" }, f),
+      Object.assign(
+        { className: "k", value: k, placeholder: t("tags.key") },
+        f,
+      ),
     ),
     vi = el(
       "input",
-      Object.assign({ className: "v", value: v, placeholder: "value" }, f),
+      Object.assign(
+        { className: "v", value: v, placeholder: t("tags.value") },
+        f,
+      ),
     ),
     r = el(
       "div",
@@ -564,7 +575,7 @@ function trow(box, k, v) {
       vi,
       el("button", {
         textContent: "x",
-        title: "remove tag",
+        title: t("tags.remove_tag"),
         onclick: () => {
           r.remove();
           commitRows();
@@ -581,7 +592,7 @@ function trow(box, k, v) {
 
 const modeBtn = () =>
   el("button", {
-    textContent: tmode == "text" ? "row editor" : "text editor",
+    textContent: t(tmode == "text" ? "tags.row_editor" : "tags.text_editor"),
     onclick: () => {
       tmode = tmode == "text" ? "rows" : "text";
       try {
@@ -604,14 +615,14 @@ function rtags(d, o) {
     el("br"),
     box,
     el("button", {
-      textContent: "+ tag",
+      textContent: t("tags.add_tag"),
       onclick: () => trow(box, "", "").children[0].focus(),
     }),
     modeBtn(),
     el(
       "div",
       null,
-      el("small", { textContent: "add: " }),
+      el("small", { textContent: t("tags.add_label") + " " }),
       ...ks.map((k) =>
         el("button", {
           textContent: k,
@@ -642,9 +653,9 @@ function rtext(d, o) {
 }
 
 function title(o, k) {
-  const t = o.t || {},
-    pr = has(t) ? presetOf(o) : null,
-    nm = t.name || t.ref,
+  const tg = o.t || {},
+    pr = has(tg) ? presetOf(o) : null,
+    nm = tg.name || tg.ref,
     p = nm
       ? (pr ? pr.l + " " : "") + nm
       : pr
@@ -663,9 +674,9 @@ function title(o, k) {
             "route",
             "type",
           ]
-            .map((x) => (t[x] ? x + "=" + t[x] : ""))
+            .map((x) => (tg[x] ? x + "=" + tg[x] : ""))
             .find(Boolean);
-  return k + " " + (p || o.id);
+  return t("object." + k[0]) + " " + (p || o.id);
 }
 
 L.l = 1;

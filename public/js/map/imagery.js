@@ -108,7 +108,7 @@ async function eliLoad() {
 
 function eliPick(l) {
   if (!okTms(l.u)) {
-    msg("tms url needs https and {z} {x} {y} or {-y}");
+    msg(t("imagery.tms_bad"));
     return;
   }
   SRC.custom.u = l.u;
@@ -129,7 +129,7 @@ function eliInit() {
   const box = el("div"),
     inp = el("input", {
       size: 24,
-      placeholder: "filter catalogue",
+      placeholder: t("imagery.filter_catalogue"),
       hidden: true,
       oninput: () => paint(),
     }),
@@ -152,26 +152,28 @@ function eliInit() {
             null,
             el("button", { textContent: l.n, onclick: () => eliPick(l) }),
             " ",
-            el("small", { textContent: l.best ? "best" : l.cc }),
+            el("small", {
+              textContent: l.best ? t("imagery.best") : l.cc,
+            }),
           ),
         ),
       );
-      if (!m.length) box.append("nothing here");
-      if (m.length > 40) box.append("showing 40 of " + m.length);
+      if (!m.length) box.append(t("imagery.nothing_here"));
+      if (m.length > 40) box.append(t("imagery.showing", { n: m.length }));
     },
     btn = el("button", {
-      textContent: "browse imagery catalogue",
+      textContent: t("imagery.browse"),
       onclick: async () => {
         btn.disabled = true;
-        btn.textContent = "loading...";
+        btn.textContent = t("app.loading_dots");
         try {
           await eliLoad();
           inp.hidden = false;
-          btn.textContent = "refresh for this view";
+          btn.textContent = t("imagery.refresh_view");
           paint();
         } catch (e) {
-          btn.textContent = "browse imagery catalogue";
-          msg("catalogue failed: " + e.message);
+          btn.textContent = t("imagery.browse");
+          msg(t("imagery.catalogue_failed", { msg: e.message }), 0, 1);
         }
         btn.disabled = false;
       },
@@ -179,4 +181,4 @@ function eliInit() {
   d.append(btn, " ", inp, box);
 }
 
-eliInit();
+i18nWhenReady(eliInit);

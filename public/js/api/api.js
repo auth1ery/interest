@@ -18,7 +18,8 @@
 
 // api.js - osm api: calls, merge, loading, refresh, hash
 
-let zsBase = "";
+let zsBase = "",
+  loadErr = "";
 
 // pump only runs three loads at a time, so a request that never settles would
 // stop all map loading until a page reload. generous enough for a dense z16
@@ -29,7 +30,7 @@ const LOAD_TIMEOUT = 45000;
 
 function zsShow() {
   const n = jq.length + act;
-  $("zs").textContent = [zsBase, n ? "loading " + n : ""]
+  $("zs").textContent = [zsBase, n ? t("api.loading", { n }) : ""]
     .filter(Boolean)
     .join(", ");
 }
@@ -47,7 +48,7 @@ function changed(keep) {
   const n = P.c + P.m + P.d;
   document.title = (n ? "(" + n + ") " : "") + "interest";
   document.querySelectorAll("[data-a=save]").forEach((b) => {
-    b.textContent = "save (" + n + ")";
+    b.textContent = t("app.save", { n });
     b.disabled = !n;
     b.hidden = !n && b.parentNode.id == "bb";
   });
@@ -87,7 +88,8 @@ function pump() {
           ),
           on = typeof navigator === "undefined" || navigator.onLine;
         hold = Date.now() + wait;
-        msg("load failed: " + x.message, true);
+        loadErr = t("msg.load_failed", { msg: x.message });
+        msg(loadErr, true);
         // keep retrying on the capped backoff even after many failures. a
         // long outage used to stop automatic retries for good, leaving the
         // map blank until the user happened to pan or click retry.
@@ -109,9 +111,12 @@ function pump() {
           !jq.length &&
           !retryT &&
           Date.now() >= hold &&
-          $("st").textContent.startsWith("load failed: ")
-        )
+          loadErr &&
+          $("st").textContent == loadErr
+        ) {
+          loadErr = "";
           msg("", true);
+        }
         pump();
       });
   }
@@ -140,17 +145,17 @@ function doRefresh() {
   }
   const m = [];
   if (L.d) {
-    if (V.z < 16) m.push("zoom in to load data");
+    if (V.z < 16) m.push(t("api.zoom_data"));
     else {
       const cl = cells(16, 20);
-      if (!cl) m.push("zoom in more to load data");
+      if (!cl) m.push(t("api.zoom_more"));
       else cl.forEach(([x, y]) => enq(dataJob(16, x, y)));
     }
   }
   if (L.t) {
     const z = V.z >= 16 ? 16 : 14,
       cl = V.z >= 13 ? cells(z, 12) : null;
-    if (!cl) m.push("zoom in to load traces");
+    if (!cl) m.push(t("api.zoom_traces"));
     else cl.forEach(([x, y]) => enq(trkJob(z, x, y)));
   }
   if (L.n && V.z >= 12) loadNotes();
@@ -186,7 +191,7 @@ async function call(m, p, o = {}) {
     if (o.text) return await r.text();
     return r;
   } catch (e) {
-    if (e.name == "AbortError") throw new Error("timed out");
+    if (e.name == "AbortError") throw new Error(t("api.timed_out"));
     throw e;
   } finally {
     clearTimeout(to);

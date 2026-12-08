@@ -67,15 +67,17 @@ function minfo() {
 
 function measText() {
   const m = minfo();
-  if (!m.n) return "measure: click points, enter finishes, esc exits";
-  const l = m.segs[m.segs.length - 1];
-  return (
-    m.n +
-    " points, " +
-    fm(m.total) +
-    (l ? ", bearing " + l.b.toFixed(0) + " deg" : "") +
-    (m.area ? ", area " + fa(m.area) : "")
-  );
+  if (!m.n) return t("measure.status");
+  const l = m.segs[m.segs.length - 1],
+    vars = {
+      n: m.n,
+      total: fm(m.total),
+      bearing: l ? l.b.toFixed(0) : "",
+      area: m.area ? fa(m.area) : "",
+    };
+  if (l && m.area) return t("measure.bearing_area", vars);
+  if (l) return t("measure.bearing", vars);
+  return t("measure.points", vars);
 }
 
 const measMsg = () => msg(measText(), 1);
@@ -124,7 +126,7 @@ function measOff() {
   // stale; clearing it makes the next hover redraw the highlight.
   hk = "";
   c.style.cursor = "";
-  msg("measure off", 1);
+  msg(t("measure.off"), 1);
   rsel();
   draw();
 }
@@ -231,29 +233,37 @@ function measDraw(S, ox, oy) {
 
 PANELS.push({
   id: "meas",
-  title: "measure",
+  title: "panel.measure",
   open: 1,
   when: () => MEAS.on,
   render: (b) => {
     const m = minfo();
     if (!m.n) {
-      plin(b, "click points on the map");
-      plin(b, "click the first point to close, enter or double click finishes");
+      plin(b, t("measure.click"));
+      plin(b, t("measure.close_hint"));
     } else {
-      plin(b, m.n + " points, total " + fm(m.total));
+      plin(b, t("measure.total", { n: m.n, total: fm(m.total) }));
       m.segs
         .slice(0, 12)
         .forEach((s, i) =>
-          plin(b, i + 1 + ": " + fm(s.d) + ", " + s.b.toFixed(0) + " deg"),
+          plin(
+            b,
+            t("measure.segment", {
+              i: i + 1,
+              dist: fm(s.d),
+              bearing: s.b.toFixed(0),
+            }),
+          ),
         );
-      if (m.area) plin(b, "area " + fa(m.area) + " (as a closed shape)");
+      if (m.area) plin(b, t("measure.area", { area: fa(m.area) }));
     }
     b.append(
-      el("button", { textContent: "clear", onclick: measClear }),
-      // copyText() reports when the clipboard is refused; writeText() alone
-      // rejected silently and threw an unhandled rejection
-      el("button", { textContent: "copy", onclick: () => copyText(measText()) }),
-      el("button", { textContent: "exit", onclick: measOff }),
+      el("button", { textContent: t("app.clear"), onclick: measClear }),
+      el("button", {
+        textContent: t("app.copy"),
+        onclick: () => copyText(measText()),
+      }),
+      el("button", { textContent: t("app.exit"), onclick: measOff }),
     );
   },
 });

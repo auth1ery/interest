@@ -118,7 +118,7 @@ const mledge = () => {
 };
 
 const mlc = (m) => ({
-  u: m.user || "anon",
+  u: m.user || t("note.anon"),
   at: mld(m.date),
   text: m.text || "",
   a: m.action || "",
@@ -293,7 +293,9 @@ async function mlLoad() {
     mlCheck();
     const c = $("mlc");
     if (c && ML.at)
-      c.textContent = "  checked " + ago(new Date(ML.at).toISOString());
+      c.textContent = " " + t("mail.checked", {
+        when: ago(new Date(ML.at).toISOString()),
+      });
     if (pcur == "ml" && !mledge()) rml();
     if (ML.again) {
       ML.again = 0;
@@ -321,7 +323,7 @@ function mlCheck() {
   const b = $("mlb");
   if (!b) return;
   b.hidden = !user || !n;
-  b.textContent = "mail (" + n + ")";
+  b.textContent = t("mail.badge", { n });
 }
 
 function mldrop(t) {
@@ -353,7 +355,7 @@ function mlGo(t) {
   if (t.b) fit(t.b[0], t.b[1], t.b[2], t.b[3]);
   else if (t.lat != null) jump(t.lat, t.lon, 18);
   else {
-    msg("this changeset has no location");
+    msg(t("mail.no_location"));
     return;
   }
   pane("");
@@ -362,7 +364,7 @@ function mlGo(t) {
 async function mlReply(t, text) {
   text = String(text).trim();
   if (!text) {
-    msg("empty reply");
+    msg(t("mail.empty_reply"));
     return;
   }
   try {
@@ -372,18 +374,18 @@ async function mlReply(t, text) {
         ct: "application/x-www-form-urlencoded",
         body: new URLSearchParams({ text }),
       });
-      msg("replied to changeset " + t.id);
+      msg(t("mail.replied_cs", { id: t.id }));
     } else {
       // nact reports its own failure, and nothing comes back when it failed
       if (!(await nact({ id: t.id }, "comment", text))) return;
-      msg("replied to note " + t.id);
+      msg(t("mail.replied_note", { id: t.id }));
     }
     mldrop(t);
     await mlLoad();
     // the box we just sent from is still on screen, the poll keeps it
     if (pcur == "ml") rml();
   } catch (x) {
-    msg("reply failed: " + x.message);
+    msg(t("mail.reply_failed", { msg: x.message }), 0, 1);
   }
 }
 
@@ -397,13 +399,17 @@ function mlRow(t) {
     el(
       "div",
       null,
-      el("b", { textContent: (t.k == "cs" ? "changeset " : "note ") + t.id }),
+      el("b", {
+        textContent: t(t.k == "cs" ? "hist.changeset" : "note.name", {
+          id: t.id,
+        }),
+      }),
       " " + ago(new Date(t.last).toISOString()),
-      t.lab ? " (" + t.lab + " new)" : "",
+      t.lab ? " " + t("mail.new", { n: t.lab }) : "",
     ),
   );
   if (more > 0)
-    box.append(el("small", { textContent: more + " earlier comment(s)" }));
+    box.append(el("small", { textContent: t("mail.earlier", { n: more }) }));
   t.cm.slice(-2).forEach((m) =>
     box.append(
       el("pre", {
@@ -417,17 +423,20 @@ function mlRow(t) {
             ? m.text.length > 400
               ? m.text.slice(0, 400) + "..."
               : m.text
-            : "(no comment)"),
+            : t("mail.no_comment")),
       }),
     ),
   );
   if (t.b || t.lat != null)
     row.append(
-      el("button", { textContent: "open on map", onclick: () => mlGo(t) }),
+      el("button", {
+        textContent: t("mail.open_map"),
+        onclick: () => mlGo(t),
+      }),
     );
   row.append(
     el("button", {
-      textContent: draft != null ? "cancel" : "reply",
+      textContent: t(draft != null ? "app.cancel" : "app.reply"),
       onclick: () => {
         if (k in ML.draft) delete ML.draft[k];
         else ML.draft[k] = "";
@@ -435,7 +444,7 @@ function mlRow(t) {
       },
     }),
     el("button", {
-      textContent: "dismiss",
+      textContent: t("app.dismiss"),
       onclick: () => {
         mldrop(t);
         rml();
@@ -456,7 +465,7 @@ function mlRow(t) {
       ta,
       el("br"),
       el("button", {
-        textContent: "send",
+        textContent: t("app.send"),
         onclick: () => mlReply(t, ta.value),
       }),
     );
@@ -476,33 +485,28 @@ function rml() {
     t.lab = ML.lab[k];
   }
   d.append(
-    el("b", { textContent: "mailman" }),
+    el("b", { textContent: t("mail.title") }),
     el("small", {
       id: "mlc",
       textContent: ML.at
-        ? "  checked " + ago(new Date(ML.at).toISOString())
+        ? " " + t("mail.checked", { when: ago(new Date(ML.at).toISOString()) })
         : "",
     }),
     el("br"),
-    el("button", { textContent: "refresh", onclick: mlLoad }),
+    el("button", { textContent: t("app.refresh"), onclick: mlLoad }),
   );
-  if (!user) d.append(el("div", { textContent: "log in to see your inbox" }));
+  if (!user) d.append(el("div", { textContent: t("mail.login") }));
   else if (!ML.done)
     d.append(
       el("div", {
-        textContent: ML.busy ? "loading.." : "nothing loaded yet, try refresh",
+        textContent: t(ML.busy ? "mail.loading" : "mail.empty_ready"),
       }),
     );
   else if (!ML.list.length)
-    d.append(
-      el("div", {
-        textContent:
-          "nothing yet. changeset discussions and notes you touched land here",
-      }),
-    );
+    d.append(el("div", { textContent: t("mail.empty") }));
   else ML.list.forEach((t) => d.append(mlRow(t)));
   if (ML.err)
-    d.append(el("small", { textContent: "last check failed: " + ML.err }));
+    d.append(el("small", { textContent: t("mail.last_failed", { msg: ML.err }) }));
   mlSeen();
 }
 

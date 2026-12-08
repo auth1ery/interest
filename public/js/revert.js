@@ -27,14 +27,15 @@ const rvClear = (o) => {
 function rvUse(k, id) {
   if (k == "n") {
     for (const w of ways.values())
-      if (w.st != 3 && w.n.includes(id)) return "way " + w.id;
+      if (w.st != 3 && w.n.includes(id))
+        return t("object.w") + " " + w.id;
     for (const r of rels.values())
       if (r.st != 3 && r.m.some((m) => m.type == "node" && m.ref == id))
-        return "relation " + r.id;
+        return t("object.r") + " " + r.id;
   } else if (k == "w") {
     for (const r of rels.values())
       if (r.st != 3 && r.m.some((m) => m.type == "way" && m.ref == id))
-        return "relation " + r.id;
+        return t("object.r") + " " + r.id;
   } else
     for (const r of rels.values())
       if (
@@ -42,32 +43,36 @@ function rvUse(k, id) {
         r.st != 3 &&
         r.m.some((m) => m.type == "relation" && m.ref == id)
       )
-        return "relation " + r.id;
+        return t("object.r") + " " + r.id;
   return "";
 }
 
 function revertWhy(k, id) {
   const o = store(k).get(id);
-  if (!o) return { ok: 0, why: KIND[k] + " " + id + " is not loaded" };
+  if (!o)
+    return {
+      ok: 0,
+      why: t("revert.not_loaded", { kind: t("object." + k), id }),
+    };
   if (o.st == 2) {
     const u = rvUse(k, id);
-    return u ? { ok: 0, why: "used by " + u } : { ok: 1, why: "" };
+    return u ? { ok: 0, why: t("revert.used_by", { target: u }) } : { ok: 1, why: "" };
   }
   if (o.st != 1 && o.st != 3)
-    return { ok: 0, why: KIND[k] + " " + id + " is unchanged" };
-  if (o.id < 0)
-    return { ok: 0, why: "original version not available" };
+    return {
+      ok: 0,
+      why: t("revert.unchanged", { kind: t("object." + k), id }),
+    };
+  if (o.id < 0) return { ok: 0, why: t("revert.no_base") };
   const b = DIFF.base.get(k + id);
-  if (b === false)
-    return { ok: 0, why: "original version not available" };
-  if (o.st == 3 && !b)
-    return { ok: 0, why: "original version loading" };
+  if (b === false) return { ok: 0, why: t("revert.no_base") };
+  if (o.st == 3 && !b) return { ok: 0, why: t("revert.original_loading") };
   if (o.st == 3 && k == "w")
     for (const ni of b.n) {
       const n = nodes.get(ni);
-      if (!n) return { ok: 0, why: "node " + ni + " is not loaded" };
+      if (!n) return { ok: 0, why: t("revert.node_not_loaded", { id: ni }) };
       if (n.st == 3 && (n.id < 0 || DIFF.base.get("n" + ni) === false))
-        return { ok: 0, why: "node " + ni + " cannot be restored" };
+        return { ok: 0, why: t("revert.node_unrestorable", { id: ni }) };
     }
   return { ok: 1, why: "" };
 }
@@ -154,11 +159,11 @@ async function revert(k, id) {
       return;
     }
     const o = store(k).get(id),
-      kind = KIND[k],
+      kind = t("object." + k),
       st = o.st,
       b = st == 2 ? null : await rvBase(k, o);
     if (st != 2 && !b) {
-      msg("could not load the original " + kind + " " + id);
+      msg(t("revert.load_failed", { kind, id }));
       return;
     }
     const restore = [],
@@ -171,19 +176,19 @@ async function revert(k, id) {
         if (!n || n.st != 3) continue;
         const nb = await rvBase("n", n);
         if (!nb) {
-          msg("could not restore node " + ni);
+          msg(t("revert.restore_failed", { id: ni }));
           return;
         }
         restore.push([n, nb]);
       }
     chk = revertWhy(k, id);
     if (store(k).get(id) !== o || o.st != st || !chk.ok) {
-      msg("changes moved, try again");
+      msg(t("revert.moved"));
       return;
     }
     for (const [n] of restore)
       if (nodes.get(n.id) !== n || n.st != 3) {
-        msg("changes moved, try again");
+        msg(t("revert.moved"));
         return;
       }
     const cand = new Set();
@@ -206,7 +211,10 @@ async function revert(k, id) {
     }
     rvPrune(cand);
     revertDone();
-    toast("reverted " + kind + " " + id, 8000, { label: "undo", fn: undo });
+    toast(t("revert.done", { kind, id }), 8000, {
+      label: t("app.undo"),
+      fn: undo,
+    });
   } finally {
     rvBusy = 0;
   }

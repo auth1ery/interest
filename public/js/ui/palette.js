@@ -49,19 +49,19 @@ function palFz(q, s) {
 }
 
 function palScore(q, cmd) {
-  let t = 0;
+  let sc = 0;
   for (const w of q.toLowerCase().split(/\s+/).filter(Boolean)) {
     const s = palFz(w, cmd.n + " " + cmd.h);
     if (s === null) return null;
-    t += s;
+    sc += s;
   }
-  return t + cmd.w;
+  return sc + cmd.w;
 }
 
 function palCmds() {
   const r = [],
     add = (n, h, f, w = 0) => r.push({ n, h, f, w });
-  ops().forEach(([l, f]) => add(l, "selection", f, 5));
+  ops().forEach(([l, f]) => add(l, t("palette.hint_selection"), f, 5));
   [
     ["point", "1", "node"],
     ["line", "2", "way"],
@@ -69,75 +69,81 @@ function palCmds() {
     ["rectangle", "4", "rect"],
     ["circle", "5", "circle"],
     ["note", "n", "note"],
-  ].forEach(([l, h, t]) => add("tool: " + l, h, () => toolToggle(t)));
-  add("tool: select", "esc", () => setTool("sel"));
-  add("measure", "k", measToggle);
-  add("undo", "ctrl+z", undo);
-  add("redo", "ctrl+shift+z", redo);
-  add("save and review changes", "ctrl+s", acts.save);
-  add("choose preset", "p", openPick);
-  add("zoom to selection", "z", zoomSel);
-  add("my location", "", locate);
-  add("copy link to this view", "", acts.link);
-  add("toggle units (metric, imperial)", "", acts.units);
-  add("show changes on map", "", () => {
+  ].forEach(([l, h, ty]) =>
+    add(t("palette.tool", { name: t("tool." + l) }), h, () => toolToggle(ty)),
+  );
+  add(t("palette.tool_select"), "esc", () => setTool("sel"));
+  add(t("action.measure"), "k", measToggle);
+  add(t("app.undo"), "ctrl+z", undo);
+  add(t("app.redo"), "ctrl+shift+z", redo);
+  add(t("palette.save_review"), "ctrl+s", acts.save);
+  add(t("action.preset"), "p", openPick);
+  add(t("action.zoom_sel"), "z", zoomSel);
+  add(t("palette.location"), "", locate);
+  add(t("palette.copy_link"), "", acts.link);
+  add(t("palette.units"), "", acts.units);
+  add(t("palette.diff"), "", () => {
     DIFF.on ^= 1;
     draw();
   });
-  add("issues: check my edits", "", () => {
+  add(t("palette.issues_edits"), "", () => {
     vrun(0);
     openPane("vl");
   });
-  add("issues: check all loaded data", "", () => {
+  add(t("palette.issues_all"), "", () => {
     vrun(1);
     openPane("vl");
   });
-  add("dataScript: editor", "", () => {
+  add(t("palette.ds_editor"), "", () => {
     DSUI.tab = "edit";
     openPane("sc");
   });
-  add("dataScript: documentation", "", () => {
+  add(t("palette.ds_docs"), "", () => {
     DSUI.tab = "docs";
     openPane("sc");
     rscript();
   });
-  add("imagery panel", "b", () => openPane("bg"));
-  add("data panel", "f", () => openPane("dt"));
-  add("help", "h", () => openPane("hl"));
-  add("tutorial: guided walkthrough", "", tutOpen);
-  add("menu", "", () => openPane("st"));
-  add("mailman: inbox", "", () => openPane("ml"));
-  add("cycle theme (auto, light, dark)", "", acts.theme);
-  add("settings: colours, keys, layout", "", () => openPane("set"));
-  add(tok ? "logout" : "login", "", acts.login);
-  add("imagery: reload tiles", "", tilesRetry);
-  add("gpx: load file", "", () => $("gf").click());
-  add("gpx: clear all", "", () => $("gc").click());
-  add("find in loaded data", "", () => openPane("fd"));
-  add("copy geometry", "", copyGeom);
-  add("paste geometry at cursor", "", pasteGeom);
-  add("paste tags (only missing)", "", () => pasteTags(1));
-  add("export changes as .osc", "", exportOsc);
-  add("import .osc file", "", pickOsc);
-  add("imagery: browse catalogue", "", () => openPane("bg"));
-  add("toggle closed notes", "", () => $("lc").click());
-  add("toggle sharp tiles (hi-dpi)", "", () => $("rt").click());
-  add("loupe: toggle", "", lpToggle);
+  add(t("action.imagery_panel"), "b", () => openPane("bg"));
+  add(t("action.data_panel"), "f", () => openPane("dt"));
+  add(t("tb.help"), "h", () => openPane("hl"));
+  add(t("palette.tutorial"), "", tutOpen);
+  add(t("tb.menu"), "", () => openPane("st"));
+  add(t("palette.mailman"), "", () => openPane("ml"));
+  add(t("palette.theme"), "", acts.theme);
+  add(t("palette.settings"), "", () => openPane("set"));
+  add(t(tok ? "app.logout" : "app.login"), "", acts.login);
+  add(t("palette.reload_tiles"), "", tilesRetry);
+  add(t("palette.gpx_load"), "", () => $("gf").click());
+  add(t("palette.gpx_clear"), "", () => $("gc").click());
+  add(t("find.title"), "", () => openPane("fd"));
+  add(t("palette.copy_geom"), "", copyGeom);
+  add(t("palette.paste_geom"), "", pasteGeom);
+  add(t("palette.paste_missing"), "", () => pasteTags(1));
+  add(t("palette.export"), "", exportOsc);
+  add(t("palette.import"), "", pickOsc);
+  add(t("palette.browse"), "", () => openPane("bg"));
+  add(t("palette.closed_notes"), "", () => $("lc").click());
+  add(t("palette.sharp"), "", () => $("rt").click());
+  add(t("palette.loupe"), "", lpToggle);
   Object.keys(SRC).forEach((k) =>
-    add("imagery: " + SRC[k].n, "", () => {
+    add(t("palette.imagery_src", { name: SRC[k].n }), "", () => {
       src = k;
       bgInit();
     }),
   );
   [
-    ["labels", "ll"],
-    ["oneway arrows", "la"],
-    ["osm data", "ld"],
-    ["notes", "ln"],
-    ["public gps traces", "lt"],
-    ["wireframe", "wf"],
-  ].forEach(([n, id]) => add("toggle " + n, "", () => $(id).click()));
-  dsSaved().forEach((s) => add("script: " + s.n, "run", () => dsRunUI(s.c)));
+    ["imagery.labels", "ll"],
+    ["imagery.oneway", "la"],
+    ["imagery.osm_data", "ld"],
+    ["imagery.notes", "ln"],
+    ["imagery.traces", "lt"],
+    ["imagery.wireframe", "wf"],
+  ].forEach(([n, id]) =>
+    add(t("palette.toggle", { name: t(n) }), "", () => $(id).click()),
+  );
+  dsSaved().forEach((s) =>
+    add(t("palette.script", { name: s.n }), t("palette.hint_run"), () => dsRunUI(s.c)),
+  );
   return r;
 }
 
@@ -155,7 +161,7 @@ function palRender() {
     const m = q.match(/^(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)$/);
     if (m && Math.abs(+m[1]) <= 90 && Math.abs(+m[2]) <= 180)
       items.unshift({
-        n: "go to " + m[1] + ", " + m[2],
+        n: t("palette.go_to", { lat: m[1], lon: m[2] }),
         h: "",
         w: 0,
         f: () => jump(+m[1], +m[2], Math.max(V.z, 17)),
@@ -166,7 +172,7 @@ function palRender() {
     if (o) {
       const ty = { n: "node", w: "way", r: "relation" }[o[1][0].toLowerCase()];
       items.unshift({
-        n: "go to " + ty + " " + o[2],
+        n: t("palette.go_to_obj", { type: t("object." + ty[0]), id: o[2] }),
         h: "",
         w: 0,
         f: () => goObj(ty, +o[2], el("div"), true),
@@ -222,10 +228,11 @@ function palRun(cmd) {
 
 PAL.inp = el("input", {
   id: "pali",
-  placeholder: "type a command, or lat, lon",
   autocomplete: "off",
   spellcheck: false,
 });
+
+PAL.inp.dataset.i18nPlaceholder = "palette.placeholder";
 
 PAL.list = el("div", { id: "pall" });
 

@@ -105,12 +105,12 @@ function gpxList() {
           " " + f.name + " ",
         ),
         el("button", {
-          textContent: "zoom",
+          textContent: t("app.zoom"),
           onclick: () => fit(...f.b),
         }),
         el("button", {
           textContent: "x",
-          title: "remove",
+          title: t("app.remove"),
           onclick: () => removeGpx(f.id),
         }),
       ),
@@ -130,7 +130,7 @@ function removeGpx(id) {
 
 function addLines(r, name, nofit) {
   if (!r || (!r.lines.length && !r.pts.length)) {
-    msg("no track in file");
+    msg(t("gpx.no_track"));
     return;
   }
   const id = ++gpxId;
@@ -153,7 +153,7 @@ function addLines(r, name, nofit) {
     y1 = Math.max(y1, p.y);
   }
   if (![x0, y0, x1, y1].every(Number.isFinite) || x1 < x0 || y1 < y0) {
-    msg("no usable coordinates in file");
+    msg(t("gpx.no_coords"));
     return;
   }
   if (x1 - x0 < 1e-6) {
@@ -166,7 +166,12 @@ function addLines(r, name, nofit) {
   }
   lines.push(...r.lines);
   wpts.push(...r.pts);
-  GPXF.push({ id, name: name || "gpx " + id, on: 1, b: [x0, y0, x1, y1] });
+  GPXF.push({
+    id,
+    name: name || t("gpx.name", { id }),
+    on: 1,
+    b: [x0, y0, x1, y1],
+  });
   gpxList();
   if (!nofit) fit(x0, y0, x1, y1);
 }
@@ -205,7 +210,7 @@ async function loadTrace(t) {
     ).text();
     addLines(gpx(x), t.n);
   } catch (er) {
-    msg("trace failed: " + er.message);
+    msg(t("traces.load_failed", { msg: er.message }), 0, 1);
   }
 }
 
@@ -231,18 +236,18 @@ function traceUI(d, all) {
     if (m.length > n)
       box.append(
         el("button", {
-          textContent: "more (" + (m.length - n) + ")",
+          textContent: t("imagery.more", { n: m.length - n }),
           onclick: () => {
             n += 50;
             paint();
           },
         }),
       );
-    if (!m.length) box.append("no traces");
+    if (!m.length) box.append(t("imagery.no_traces"));
   };
   const inp = el("input", {
     size: 24,
-    placeholder: "filter traces",
+    placeholder: t("imagery.filter_traces"),
     oninput: () => {
       n = 50;
       paint();
@@ -255,7 +260,7 @@ function traceUI(d, all) {
 $("mt").onclick = async () => {
   if (!need()) return;
   const d = $("tl");
-  d.textContent = "loading...";
+  d.textContent = t("app.loading_dots");
   try {
     const x = new DOMParser()
         .parseFromString(
@@ -273,7 +278,7 @@ $("mt").onclick = async () => {
       const id = +x[i].getAttribute("id");
       all.push({
         id,
-        n: x[i].getAttribute("name") || "trace " + id,
+        n: x[i].getAttribute("name") || t("gpx.trace_name", { id }),
         d: (x[i].getAttribute("timestamp") || "").slice(0, 10),
       });
     }
@@ -281,7 +286,7 @@ $("mt").onclick = async () => {
     traceUI(d, all);
   } catch (er) {
     d.textContent = "";
-    msg("traces failed: " + er.message);
+    msg(t("traces.failed", { msg: er.message }), 0, 1);
   }
 };
 
@@ -348,7 +353,7 @@ function bgInit() {
   ci.onchange = () => {
     const v = ci.value.trim();
     if (v && !okTms(v)) {
-      msg("tms url needs https and {z} {x} {y} or {-y}");
+      msg(t("imagery.tms_bad"));
       return;
     }
     SRC.custom.u = v;
@@ -379,7 +384,7 @@ function bgInit() {
       ),
   );
   d.append(
-    el("div", null, el("small", { textContent: "custom tms url " }), ci),
+    el("div", null, el("small", { textContent: t("imagery.custom_url") + " " }), ci),
     el(
       "datalist",
       { id: "cul" },
@@ -399,27 +404,27 @@ function bgInit() {
             draw();
           },
         }),
-        " swipe vs ",
+        " " + t("imagery.swipe") + " ",
       ),
       ss,
     ),
     el("small", {
-      textContent: "alt+arrows nudge imagery, shift for 2 m",
+      textContent: t("imagery.nudge"),
     }),
     el(
       "div",
       null,
       el("button", {
-        textContent: "reset all offsets",
+        textContent: t("imagery.reset_offsets"),
         onclick: () => {
           OFFS = {};
           offSave();
           offIn();
           draw();
-          msg("all imagery offsets reset", true);
+          msg(t("imagery.reset_offsets"), true);
         },
       }),
-      el("button", { textContent: "reload imagery", onclick: tilesRetry }),
+      el("button", { textContent: t("imagery.reload"), onclick: tilesRetry }),
     ),
   );
   setSrc(src);

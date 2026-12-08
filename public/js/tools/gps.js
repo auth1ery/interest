@@ -39,21 +39,21 @@ function gpsCenter(z) {
 
 function locate() {
   if (!navigator.geolocation) {
-    msg("geolocation not available");
+    msg(t("gps.unavailable"));
     return;
   }
   if (GPS.id && GPS.follow) {
     gpsStop();
-    msg("gps off", true);
+    msg(t("gps.off"), true);
     return;
   }
   if (GPS.id && GPS.p) {
     GPS.follow = 1;
     gpsCenter(0);
-    msg("following your location", true);
+    msg(t("gps.following"), true);
     return;
   }
-  msg("locating...", true);
+  msg(t("gps.locating"), true);
   GPS.follow = 1;
   GPS.id = navigator.geolocation.watchPosition(
     (p) => {
@@ -69,7 +69,7 @@ function locate() {
       else draw();
     },
     (e) => {
-      msg("gps failed: " + e.message);
+      msg(t("gps.failed", { msg: e.message }), 0, 1);
       gpsStop();
     },
     { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 },

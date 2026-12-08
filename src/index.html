@@ -66,130 +66,197 @@
   <body>
     <div id="tb">
       <b>interest</b> |
-      <button data-a="mode:node" data-l="point 1">point 1</button
-      ><button data-a="mode:way" data-l="line 2">line 2</button
-      ><button data-a="mode:area" data-l="area 3">area 3</button
-      ><button data-a="mode:rect" data-l="rect 4">rect 4</button
-      ><button data-a="mode:circle" data-l="circle 5">circle 5</button
-      ><button data-a="mode:note" data-l="note n">note n</button> |
-      <button data-a="undo">undo</button><button data-a="redo">redo</button> |
-      <button data-a="save">save (0)</button> | <span class="us"></span>
-      <button data-a="login">login</button>
-      <button data-a="theme">theme</button>
+      <button data-a="mode:node" data-l="tb.point" data-i18n="tb.point">
+        point 1</button
+      ><button data-a="mode:way" data-l="tb.line" data-i18n="tb.line">
+        line 2</button
+      ><button data-a="mode:area" data-l="tb.area" data-i18n="tb.area">
+        area 3</button
+      ><button data-a="mode:rect" data-l="tb.rect" data-i18n="tb.rect">
+        rect 4</button
+      ><button data-a="mode:circle" data-l="tb.circle" data-i18n="tb.circle">
+        circle 5</button
+      ><button data-a="mode:note" data-l="tb.note" data-i18n="tb.note">
+        note n</button
+      > |
+      <button data-a="undo" data-i18n="app.undo">undo</button
+      ><button data-a="redo" data-i18n="app.redo">redo</button> |
+      <button data-a="save" data-i18n="app.save">save (0)</button> |
+      <span class="us"></span>
+      <button data-a="login" data-i18n="app.login">login</button>
+      <button data-a="theme" data-i18n="app.theme">theme</button>
     </div>
     <div id="sb"><div id="sl"></div></div>
     <div id="mw">
       <canvas id="m"></canvas>
       <div id="rc">
         <button data-a="zi">+</button><button data-a="zo">-</button
-        ><button data-a="gps">gps</button> <button data-a="pane:bg">bg</button
-        ><button data-a="pane:dt">data</button
-        ><button data-a="pane:hl">help</button>
-        <button data-a="pane:mp">music</button
-        ><button data-a="pane:sv">street</button
-        ><button data-a="pane:ov">overpass</button>
-        <button data-a="pane:set">settings</button>
+        ><button data-a="gps" data-i18n="app.gps">gps</button>
+        <button data-a="pane:bg" data-i18n="tb.bg">bg</button
+        ><button data-a="pane:dt" data-i18n="tb.data">data</button
+        ><button data-a="pane:hl" data-i18n="tb.help">help</button>
+        <button data-a="pane:mp" data-i18n="tb.music">music</button
+        ><button data-a="pane:sv" data-i18n="tb.street">street</button
+        ><button data-a="pane:ov" data-i18n="tb.overpass">overpass</button>
+        <button data-a="pane:set" data-i18n="tb.settings">settings</button>
       </div>
       <div id="pane" hidden>
-        <button data-a="pane:">close</button>
+        <button data-a="pane:" data-i18n="app.close">close</button>
         <div id="pbg" hidden>
-          <b>imagery</b>
+          <b data-i18n="imagery.title">imagery</b>
           <div id="bgl"></div>
           <div id="eli"></div>
-          dim <input type="range" id="br" min="20" max="100" value="100" />
-          <br />offset m: east
-          <input type="number" id="ox" step="0.5" value="0" size="4" /> north
+          <span data-i18n="imagery.dim">dim</span>
+          <input type="range" id="br" min="20" max="100" value="100" />
+          <br /><span data-i18n="imagery.offset_east">offset m: east</span>
+          <input type="number" id="ox" step="0.5" value="0" size="4" />
+          <span data-i18n="imagery.north">north</span>
           <input type="number" id="oy" step="0.5" value="0" size="4" />
-          <button id="or">reset</button>
+          <button id="or" data-i18n="app.reset">reset</button>
         </div>
         <div id="pdt" hidden>
-          <b>map data</b><br />
-          <label><input type="checkbox" id="ll" checked />labels</label
+          <b data-i18n="tb.map_data">map data</b><br />
+          <label
+            ><input type="checkbox" id="ll" checked /><span
+              data-i18n="imagery.labels"
+              >labels</span
+            ></label
           ><br />
           <small
-            >low zoom names ©
+            ><span data-i18n="imagery.names_credit">low zoom names</span> ©
             <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a
-            >, tiles by
+            >, <span data-i18n="imagery.tiles_by">tiles by</span>
             <a href="https://versatiles.org">VersaTiles</a></small
           ><br />
-          <label><input type="checkbox" id="ld" checked />osm data</label><br />
-          <label><input type="checkbox" id="ln" checked />notes</label><br />
-          <label><input type="checkbox" id="lc" checked />closed notes</label
+          <label
+            ><input type="checkbox" id="ld" checked /><span
+              data-i18n="imagery.osm_data"
+              >osm data</span
+            ></label
           ><br />
           <label
-            ><input type="checkbox" id="rt" />sharp tiles (hi-dpi) may consume
-            much more network usage</label
+            ><input type="checkbox" id="ln" checked /><span
+              data-i18n="imagery.notes"
+              >notes</span
+            ></label
           ><br />
-          label size <input type="range" id="lsz" min="9" max="20" /><br />
-          line weight <input type="range" id="lwm" min="50" max="250" /><br />
-          <label><input type="checkbox" id="lt" />public gps traces</label
+          <label
+            ><input type="checkbox" id="lc" checked /><span
+              data-i18n="imagery.closed_notes"
+              >closed notes</span
+            ></label
           ><br />
-          <label><input type="checkbox" id="wf" />wireframe</label><br />
-          <label><input type="checkbox" id="lp" checked />loupe</label><br />
-          <label><input type="checkbox" id="la" checked />oneway arrows</label
+          <label
+            ><input type="checkbox" id="rt" /><span data-i18n="imagery.sharp"
+              >sharp tiles (hi-dpi) may consume much more network usage</span
+            ></label
           ><br />
-          <label><input type="checkbox" id="tc" />send error reports</label
+          <span data-i18n="imagery.label_size">label size</span>
+          <input type="range" id="lsz" min="9" max="20" /><br />
+          <span data-i18n="imagery.line_weight">line weight</span>
+          <input type="range" id="lwm" min="50" max="250" /><br />
+          <label
+            ><input type="checkbox" id="lt" /><span data-i18n="imagery.traces"
+              >public gps traces</span
+            ></label
           ><br />
-          <button data-a="reload">reload</button>
-          <button data-a="units">units</button>
+          <label
+            ><input type="checkbox" id="wf" /><span
+              data-i18n="imagery.wireframe"
+              >wireframe</span
+            ></label
+          ><br />
+          <label
+            ><input type="checkbox" id="lp" checked /><span
+              data-i18n="imagery.loupe"
+              >loupe</span
+            ></label
+          ><br />
+          <label
+            ><input type="checkbox" id="la" checked /><span
+              data-i18n="imagery.oneway"
+              >oneway arrows</span
+            ></label
+          ><br />
+          <label
+            ><input type="checkbox" id="tc" /><span data-i18n="imagery.reports"
+              >send error reports</span
+            ></label
+          ><br />
+          <button data-a="reload" data-i18n="app.reload">reload</button>
+          <button data-a="units" data-i18n="imagery.units">units</button>
           <hr />
-          gpx <input type="file" id="gf" accept=".gpx,.xml" multiple /><br />
+          <span data-i18n="imagery.gpx">gpx</span>
+          <input type="file" id="gf" accept=".gpx,.xml" multiple /><br />
           <label
-            ><input type="checkbox" id="gd" />gpx is in selected datum</label
+            ><input type="checkbox" id="gd" /><span
+              data-i18n="imagery.gpx_datum"
+              >gpx is in selected datum</span
+            ></label
           ><br />
-          <button id="gc">clear gpx</button><button id="mt">my traces</button>
+          <button id="gc" data-i18n="imagery.clear_gpx">clear gpx</button
+          ><button id="mt" data-i18n="imagery.my_traces">my traces</button>
           <div id="gl"></div>
           <div id="tl"></div>
           <hr />
-          <b>coordinates (advanced)</b><br />
+          <b data-i18n="imagery.coords_title">coordinates (advanced)</b><br />
           <select id="cd"></select
           ><br />
           <select id="cp"></select
           ><br />
-          <input type="text" id="ci" size="24" placeholder="coordinates" />
-          <button id="cg">go</button>
+          <input
+            type="text"
+            id="ci"
+            size="24"
+            placeholder="coordinates"
+            data-i18n-placeholder="imagery.placeholder"
+          />
+          <button id="cg" data-i18n="app.go">go</button>
           <div id="cx"></div>
         </div>
         <div id="pst" hidden>
-          <b>menu</b><br />
-          <span class="us"></span> <button data-a="login">login</button><br />
-          <button data-a="theme">theme</button
-          ><button data-a="palette">commands</button
-          ><button data-a="note">new note</button><br />
-          <button data-a="pane:dt">map data</button
-          ><button data-a="pane:hl">help</button><br />
-          <button data-a="pane:mp">music</button
-          ><button data-a="pane:sv">street</button
-          ><button data-a="pane:ov">overpass</button
-          ><button data-a="pane:ml">mailman</button><br />
-          <button data-a="pane:set">settings</button><br />
-          <button data-a="install" id="pwa-install" hidden>
+          <b data-i18n="tb.menu">menu</b><br />
+          <span class="us"></span>
+          <button data-a="login" data-i18n="app.login">login</button><br />
+          <button data-a="theme" data-i18n="app.theme">theme</button
+          ><button data-a="palette" data-i18n="tb.commands">commands</button
+          ><button data-a="note" data-i18n="tb.new_note">new note</button><br />
+          <button data-a="pane:dt" data-i18n="tb.map_data">map data</button
+          ><button data-a="pane:hl" data-i18n="tb.help">help</button><br />
+          <button data-a="pane:mp" data-i18n="tb.music">music</button
+          ><button data-a="pane:sv" data-i18n="tb.street">street</button
+          ><button data-a="pane:ov" data-i18n="tb.overpass">overpass</button
+          ><button data-a="pane:ml" data-i18n="mail.title">mailman</button
+          ><br />
+          <button data-a="pane:set" data-i18n="tb.settings">settings</button
+          ><br />
+          <button data-a="install" id="pwa-install" hidden data-i18n="tb.install">
             install as app
           </button>
           <span id="ver"></span>
         </div>
         <div id="phl" hidden>
           <pre>
-something in here doesn't answer your question,
-or its more complex? join and consult the <a href="https://commons.cloudlull.fyi/">interest commons</a>!
-you can also discuss there generally with other people.
+<span data-i18n="help.question">something in here doesn't answer your question,
+or its more complex? join and consult the</span> <a href="https://commons.cloudlull.fyi/">interest commons</a>!
+<span data-i18n="help.discuss">you can also discuss there generally with other people.
 why not join? its free, and we try to keep everything safe
-and civil.
+and civil.</span>
 
 ---
 
-this looks like a ton, which it is, but please
+<span data-i18n="help.cockpit">this looks like a ton, which it is, but please
 do not be overwhelmed! this seems like a lot
 but imagine interest as a plane cockpit. it
 is very intimidating at first, but all you
 need is to touch a few things, and the rest
-are the edge cases!
+are the edge cases!</span>
 
-the workflow is heavily inspired by iD. if
+<span data-i18n="help.workflow">the workflow is heavily inspired by iD. if
 you know how to use iD, you probably know
-how to use this.
+how to use this.</span>
 
-desktop (best device to use interest on!)
+<span data-i18n="help.desktop">desktop (best device to use interest on!)
 1 point, 2 line, 3 area, n note
 4 rect, 5 circle (click, click, click)
 click selects, drag a selected node
@@ -230,9 +297,9 @@ when, the version and the changeset
 ctrl+k command palette
 k measure (click points, enter finishes)
 dataScript: palette, "dataScript editor"
-(yes, we invented a new programming language just for this editor.)
+(yes, we invented a new programming language just for this editor.)</span>
 
-mobile
+<span data-i18n="help.mobile">mobile
 tap selects, drag a selected node
 + asks point, line, area or auto
 auto drops a node at the crosshair
@@ -247,9 +314,9 @@ long press lists nearby objects
 more has move, join and the rest
 gps follows you until you touch the map
 untagged new nodes are discarded
-when you deselect them
+when you deselect them</span>
 
-more stuff (in ctrl+k, some are mobile features and some are desktop features)
+<span data-i18n="help.more">more stuff (in ctrl+k, some are mobile features and some are desktop features)
 right click: flip, offset, copy and
 paste geometry. paste lands at the cursor
 ctrl+k, then w123 or an osm url jumps to
@@ -268,22 +335,22 @@ theme button cycles auto, light, dark
 gps: tap once to follow, tap again to
 stop. touching the map stops following
 save: "suggest" writes a comment for you,
-10000 changes max per changeset
+10000 changes max per changeset</span>
 
-the tutorial is a guided walkthrough on
+<span data-i18n="help.tutorial">the tutorial is a guided walkthrough on
 bishop city park, in bishop, california:
 real streets, trees and buildings,
 opened for practice. it moves, draws
 over and removes a few real things,
 then puts them back when you quit:
-<button data-a="tutorial">tutorial</button>
+</span><button data-a="tutorial" data-i18n="help.tutorial_btn">tutorial</button>
 
 ---
 
 <a href="https://discord.gg/NDCUEvAsq5">discord</a> - <a href="https://github.com/auth1ery/interest">source</a>
 
-made with love by <a href="https://cloudlull.fyi">cloudlull collective</a>.
-2026 ivy lopez -- to soothe the internet.</pre>
+<span data-i18n="help.made_by">made with love by</span> <a href="https://cloudlull.fyi">cloudlull collective</a>.
+<span data-i18n="help.byline">2026 ivy lopez -- to soothe the internet.</span></pre>
         </div>
         <div id="psr" hidden></div>
         <div id="pvl" hidden></div>
@@ -298,16 +365,19 @@ made with love by <a href="https://cloudlull.fyi">cloudlull collective</a>.
     </div>
     <div id="ab" hidden></div>
     <div id="bb">
-      <button data-a="undo">undo</button><button data-a="redo">redo</button
-      ><button data-a="plus">+</button><button data-a="pane:sr">find</button
-      ><button data-a="pane:bg">layers</button
-      ><button data-a="pane:st">menu</button
-      ><button data-a="save">save! (0)</button>
+      <button data-a="undo" data-i18n="app.undo">undo</button
+      ><button data-a="redo" data-i18n="app.redo">redo</button
+      ><button data-a="plus">+</button
+      ><button data-a="pane:sr" data-i18n="tb.find">find</button
+      ><button data-a="pane:bg" data-i18n="tb.layers">layers</button
+      ><button data-a="pane:st" data-i18n="tb.menu">menu</button
+      ><button data-a="save" data-i18n="app.save_bang">save! (0)</button>
     </div>
     <div id="foot">
       <!--- hahahahahahahaha feet-->
       <span id="zl"></span> | <span id="co"></span> | <span id="at"></span> |
-      <span id="zs"></span> <span id="net" hidden>offline</span>
+      <span id="zs"></span>
+      <span id="net" hidden data-i18n="tb.offline">offline</span>
       <div id="pfd" hidden></div>
       <span id="ds"></span>
       <span id="vf" data-a="pane:vl" hidden></span>
@@ -323,6 +393,7 @@ made with love by <a href="https://cloudlull.fyi">cloudlull collective</a>.
       off?????</noscript
     >
     <!-- init scripts -->
+    <script defer src="/js/core/i18n.js"></script>
     <script defer src="/js/core/telemetry.js"></script>
     <script defer src="/js/core/util.js"></script>
     <script defer src="/js/core/kv.js"></script>

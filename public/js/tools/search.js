@@ -20,16 +20,19 @@
 
 function rsearch(d) {
   const r = el("div"),
-    i = el("input", { size: 22, placeholder: "search place or lat,lon" });
+    i = el("input", { size: 22, placeholder: t("search.placeholder") });
   const go = () => search(i.value, r);
   i.onkeydown = (e) => {
     if (e.key == "Enter") go();
   };
-  d.append(i, el("button", { textContent: "go", onclick: go }), r);
+  d.append(i, el("button", { textContent: t("app.go"), onclick: go }), r);
 }
 
 async function goObj(type, id, r, fit = true) {
-  r.textContent = "loading " + type + " " + id + "...";
+  r.textContent = t("search.loading", {
+    type: t("object." + type[0]),
+    id,
+  });
   try {
     const path =
       type == "node"
@@ -43,14 +46,14 @@ async function goObj(type, id, r, fit = true) {
     r.textContent = "";
     const k = type[0];
     if (!store(k).has(id)) {
-      r.textContent = "not found";
+      r.textContent = t("search.not_found");
       return;
     }
     select(k, id);
     if (fit) zoomSel();
     if (pcur) pane("");
   } catch (x) {
-    r.textContent = "load failed: " + x.message;
+    r.textContent = t("msg.load_failed", { msg: x.message });
   }
 }
 
@@ -93,7 +96,7 @@ async function search(s, r) {
     if (pcur) pane("");
     return;
   }
-  r.textContent = "searching...";
+  r.textContent = t("search.searching");
   try {
     const j = await (
       await fetch(
@@ -103,7 +106,7 @@ async function search(s, r) {
       )
     ).json();
     r.textContent = "";
-    if (!j.length) r.textContent = "no result";
+    if (!j.length) r.textContent = t("search.no_result");
     j.forEach((x) => {
       const b = x.boundingbox.map(Number);
       r.append(
@@ -121,6 +124,6 @@ async function search(s, r) {
       );
     });
   } catch (x) {
-    r.textContent = "search failed";
+    r.textContent = t("search.failed");
   }
 }

@@ -56,15 +56,21 @@ function dsCode(c) {
 
 function dsRunUI(code) {
   if (upBusy) {
-    msg("upload in progress");
+    msg(t("edit.upload_in_progress"));
     return;
   }
   DSUI.out = dsExec(code);
   const o = DSUI.out;
   msg(
     o.err
-      ? "script failed: " + o.err
-      : "script done, +" + o.n[0] + " ~" + o.n[1] + " -" + o.n[2],
+      ? t("ds.failed", { msg: o.err })
+      : t("ds.done", {
+          created: o.n[0],
+          changed: o.n[1],
+          deleted: o.n[2],
+        }),
+    0,
+    o.err ? 1 : 0,
   );
   if (o.err) DSUI.tab = "edit";
   if (o.err || o.logs.length) openPane("sc");
@@ -77,12 +83,14 @@ function rscript() {
   const d = $("psc");
   d.textContent = "";
   d.append(
-    el("b", { textContent: "dataScript " }),
-    ...["edit", "docs", "saved"].map((t) =>
+    el("b", { textContent: t("ds.title") + " " }),
+    ...["edit", "docs", "saved"].map((k) =>
       el("button", {
-        textContent: DSUI.tab == t ? "[" + t + "]" : t,
+        textContent: DSUI.tab == k
+          ? "[" + t("ds.tab_" + k) + "]"
+          : t("ds.tab_" + k),
         onclick: () => {
-          DSUI.tab = t;
+          DSUI.tab = k;
           rscript();
         },
       }),
@@ -103,7 +111,7 @@ function rsedit(d) {
     }),
     nm = el("input", {
       size: 20,
-      placeholder: "script name",
+      placeholder: t("ds.name_placeholder"),
       value: DSUI.name,
       oninput: () => (DSUI.name = nm.value),
     });
@@ -123,14 +131,14 @@ function rsedit(d) {
     ta,
     el("br"),
     el("button", {
-      textContent: "run (ctrl+enter)",
+      textContent: t("ds.run_shortcut"),
       onclick: () => dsRunUI(ta.value),
     }),
   );
   if (DSUI.out && DSUI.out.tx)
     d.append(
       el("button", {
-        textContent: "undo last run",
+        textContent: t("ds.undo_run"),
         onclick: () => {
           undo();
           DSUI.out = null;
@@ -140,7 +148,7 @@ function rsedit(d) {
     );
   d.append(
     el("button", {
-      textContent: "new",
+      textContent: t("ds.new"),
       onclick: () => {
         dsCode("");
         DSUI.name = "";
@@ -151,17 +159,17 @@ function rsedit(d) {
     el("br"),
     nm,
     el("button", {
-      textContent: "save",
+      textContent: t("action.save"),
       onclick: () => {
         const n = nm.value.trim();
         if (!n) {
-          msg("give the script a name");
+          msg(t("ds.no_name"));
           return;
         }
         const a = dsSaved().filter((s) => s.n != n);
         a.push({ n, c: ta.value });
         dsPut(a);
-        msg("saved " + n);
+        msg(t("ds.saved", { name: n }));
       },
     }),
   );
@@ -171,15 +179,13 @@ function rsedit(d) {
       el("div", {
         className: o.err ? "del" : "head",
         textContent: o.err
-          ? "error: " + o.err + " (nothing was changed)"
-          : "done in " +
-            o.ms +
-            " ms: +" +
-            o.n[0] +
-            " ~" +
-            o.n[1] +
-            " -" +
-            o.n[2],
+          ? t("ds.err", { msg: o.err })
+          : t("ds.summary", {
+              ms: o.ms,
+              created: o.n[0],
+              changed: o.n[1],
+              deleted: o.n[2],
+            }),
       }),
     );
     if (o.logs.length) d.append(el("pre", { textContent: o.logs.join("\n") }));
@@ -190,7 +196,7 @@ function rsdocs(d) {
   const list = el("div"),
     q = el("input", {
       size: 24,
-      placeholder: "search the docs",
+      placeholder: t("ds.search"),
       value: DSUI.q,
     }),
     fill = () => {
@@ -215,7 +221,7 @@ function rsdocs(d) {
           det.append(
             el("pre", { className: "dsx", textContent: c }),
             el("button", {
-              textContent: "load",
+              textContent: t("ds.load"),
               onclick: () => {
                 dsCode(c);
                 DSUI.tab = "edit";
@@ -225,12 +231,15 @@ function rsdocs(d) {
           );
           if (!dsMut.test(c))
             det.append(
-              el("button", { textContent: "run", onclick: () => dsRunUI(c) }),
+              el("button", {
+                textContent: t("ds.run"),
+                onclick: () => dsRunUI(c),
+              }),
             );
         });
         list.append(det);
       });
-      if (!list.firstChild) list.append("nothing found");
+      if (!list.firstChild) list.append(t("ds.nothing_found"));
     };
   q.oninput = () => {
     DSUI.q = q.value;
@@ -243,7 +252,7 @@ function rsdocs(d) {
 function rssaved(d) {
   const a = dsSaved();
   d.append(el("br"));
-  if (!a.length) d.append("no saved scripts yet, write one and press save");
+  if (!a.length) d.append(t("ds.no_saved"));
   a.forEach((s) =>
     d.append(
       el(
@@ -251,7 +260,7 @@ function rssaved(d) {
         null,
         s.n + (dsFor(s.c) ? " (" + dsFor(s.c) + ")" : "") + " ",
         el("button", {
-          textContent: "load",
+          textContent: t("ds.load"),
           onclick: () => {
             dsCode(s.c);
             DSUI.name = s.n;
@@ -259,11 +268,14 @@ function rssaved(d) {
             rscript();
           },
         }),
-        el("button", { textContent: "run", onclick: () => dsRunUI(s.c) }),
         el("button", {
-          textContent: "delete",
+          textContent: t("ds.run"),
+          onclick: () => dsRunUI(s.c),
+        }),
+        el("button", {
+          textContent: t("app.delete"),
           onclick: () => {
-            if (!confirm("delete " + s.n + "?")) return;
+            if (!confirm(t("ds.delete_confirm", { name: s.n }))) return;
             dsPut(dsSaved().filter((x) => x.n != s.n));
             rscript();
           },
@@ -283,7 +295,7 @@ function dsCtx(o) {
 
 PANELS.push({
   id: "scr",
-  title: "scripts",
+  title: "panel.scripts",
   open: 1,
   when: (o) => {
     const n = dsCtx(o).length;
@@ -296,7 +308,7 @@ PANELS.push({
           "div",
           null,
           el("button", {
-            textContent: "run: " + s.n,
+            textContent: t("ds.run_named", { name: s.n }),
             onclick: () => dsRunUI(s.c),
           }),
         ),

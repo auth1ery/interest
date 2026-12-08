@@ -40,7 +40,7 @@ function svTrim() {
 
 async function svLoad(lat, lon, r) {
   if (!C.mt) {
-    msg("mapillary token not configured");
+    msg(t("sv.no_token"));
     return 0;
   }
   const d = r || 0.0006,
@@ -54,8 +54,8 @@ async function svLoad(lat, lon, r) {
     if (!res.ok)
       throw new Error(
         res.status == 401 || res.status == 400
-          ? "bad token"
-          : "http " + res.status,
+          ? t("sv.bad_token")
+          : t("overpass.http", { status: res.status }),
       );
     const j = await res.json();
     for (const x of j.data || []) {
@@ -82,7 +82,7 @@ async function svLoad(lat, lon, r) {
     draw();
     return 1;
   } catch (e) {
-    msg("street imagery failed: " + e.message);
+    msg(t("sv.failed", { msg: e.message }), 0, 1);
     return 0;
   }
 }
@@ -114,7 +114,7 @@ async function svHere() {
     }
   });
   if (!best || bd > 0.0006 ** 2 * 2) {
-    msg("no street imagery here");
+    msg(t("sv.none"));
     return;
   }
   svShow(best);
@@ -138,7 +138,7 @@ async function svStep(d) {
     n = nxt();
   }
   if (!n) {
-    msg("end of sequence", true);
+    msg(t("sv.end"), true);
     return;
   }
   svShow(n);
@@ -163,7 +163,7 @@ function svRender() {
         href: "https://www.mapillary.com/app/?pKey=" + c.id,
         target: "_blank",
         rel: "noopener",
-        textContent: "open",
+        textContent: t("app.open"),
       }),
     ),
   );
@@ -213,14 +213,14 @@ function svInit() {
       onchange: () => (SV.follow = fl.checked ? 1 : 0),
     });
   d.append(
-    el("b", { textContent: "street imagery" }),
+    el("b", { textContent: t("sv.title") }),
     el("br"),
-    el("button", { textContent: "here", onclick: svHere }),
-    el("button", { textContent: "prev", onclick: () => svStep(-1) }),
-    el("button", { textContent: "next", onclick: () => svStep(1) }),
-    el("label", null, fl, " follow"),
+    el("button", { textContent: t("sv.here"), onclick: svHere }),
+    el("button", { textContent: t("app.prev"), onclick: () => svStep(-1) }),
+    el("button", { textContent: t("app.next"), onclick: () => svStep(1) }),
+    el("label", null, fl, " " + t("sv.follow")),
     el("div", { id: "psvi" }),
   );
 }
 
-svInit();
+i18nWhenReady(svInit);

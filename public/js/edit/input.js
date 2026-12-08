@@ -216,7 +216,7 @@ function endDrag(e, cancelled) {
     if (d.mv) {
       BV++;
       changed();
-    } else msg("move cancelled");
+    } else msg(t("edit.move_cancelled"));
     return;
   }
   if (d.node && d.mv) {
@@ -270,7 +270,7 @@ addEventListener("blur", () => {
   if (moveObj) {
     moveObj = null;
     c.style.cursor = tool == "sel" ? "" : "crosshair";
-    msg("move cancelled");
+    msg(t("edit.move_cancelled"));
   }
 });
 

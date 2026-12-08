@@ -26,7 +26,7 @@ const b64 = (b) =>
 
 async function login() {
   if (!C.cid) {
-    msg("no OSM_CLIENT_ID set in wrangler.toml");
+    msg(t("auth.no_client"));
     return;
   }
   const v = b64(crypto.getRandomValues(new Uint8Array(32))),
@@ -36,7 +36,7 @@ async function login() {
     localStorage.setItem("pv", v);
     localStorage.setItem("ps", s);
   } catch (e) {
-    msg("login needs browser storage");
+    msg(t("auth.needs_storage"));
     return;
   }
   location.href =
@@ -55,7 +55,7 @@ async function login() {
 
 function logout() {
   if (pending()) {
-    msg("upload or discard your changes first");
+    msg(t("auth.upload_first"));
     return;
   }
   fetch(C.web + "/oauth2/revoke", {
@@ -74,10 +74,10 @@ function logout() {
 
 function showUser() {
   document.querySelectorAll(".us").forEach((s) => {
-    s.textContent = tok ? "user: " + (user || "?") : "not logged in";
+    s.textContent = tok ? t("auth.user", { name: user || "?" }) : t("auth.not_logged_in");
   });
   document.querySelectorAll("[data-a=login]").forEach((b) => {
-    b.textContent = tok ? "logout" : "login";
+    b.textContent = t(tok ? "app.logout" : "app.login");
   });
 }
 
@@ -98,7 +98,7 @@ async function whoami() {
       tok = "";
       localStorage.removeItem("tk");
     }
-    msg("whoami failed: " + x.message);
+    msg(t("auth.whoami_failed", { msg: x.message }), 0, 1);
   }
   showUser();
 }
@@ -108,11 +108,11 @@ async function oauthReturn() {
   if (!p.has("code") && !p.has("error")) return;
   history.replaceState(null, "", location.pathname + location.hash);
   if (p.has("error")) {
-    msg("login failed: " + p.get("error"));
+    msg(t("auth.failed", { msg: p.get("error") }), 0, 1);
     return;
   }
   if (p.get("state") !== localStorage.getItem("ps")) {
-    msg("login failed: state mismatch");
+    msg(t("auth.state_mismatch"), 0, 1);
     return;
   }
   try {
@@ -129,7 +129,7 @@ async function oauthReturn() {
     });
     const j = await r.json();
     if (!j.access_token)
-      throw new Error(j.error_description || j.error || "no token");
+      throw new Error(j.error_description || j.error || t("auth.no_token"));
     tok = j.access_token;
     // a session can still work without persistent storage (private mode,
     // full quota); losing it on reload is better than failing the login after
@@ -140,9 +140,9 @@ async function oauthReturn() {
       localStorage.removeItem("ps");
     } catch (e) {}
     await whoami();
-    msg("logged in");
+    msg(t("auth.logged_in"));
     mlStart();
   } catch (x) {
-    msg("login failed: " + x.message);
+    msg(t("auth.failed", { msg: x.message }), 0, 1);
   }
 }

@@ -42,7 +42,7 @@ const acts = {
   install: pwaInstall,
   save: () => {
     if (!pending()) {
-      msg("no changes to save");
+      msg(t("msg.no_changes"));
       return;
     }
     if (MOB() && pcur) pane("");
@@ -66,14 +66,24 @@ const acts = {
       s = localStorage.getItem("th");
     } catch (e) {}
     theme();
-    msg("theme: " + (s ? (s == "d" ? "dark" : "light") : "auto"), true);
+    msg(
+      t("msg.theme", {
+        name: t(s ? (s == "d" ? "theme.dark" : "theme.light") : "theme.auto"),
+      }),
+      true,
+    );
   },
   units: () => {
     UNITS = UNITS == "m" ? "i" : "m";
     try {
       localStorage.setItem("ut", UNITS);
     } catch (e) {}
-    msg("units: " + (UNITS == "m" ? "metric" : "imperial"), true);
+    msg(
+      t("msg.units", {
+        name: t(UNITS == "m" ? "units.metric" : "units.imperial"),
+      }),
+      true,
+    );
     draw();
     rsel();
   },
@@ -115,7 +125,7 @@ const acts = {
   },
   reload: () => {
     if (pending()) {
-      msg("save or discard your changes first");
+      msg(t("msg.save_first"));
       return;
     }
     reset();
@@ -269,7 +279,7 @@ addEventListener("keydown", (e) => {
     if (moveObj) {
       moveObj = null;
       c.style.cursor = tool == "sel" ? "" : "crosshair";
-      msg("move cancelled");
+      msg(t("edit.move_cancelled"));
       return;
     }
     if (AUTO.g) {
@@ -327,45 +337,51 @@ addEventListener("keydown", (e) => {
   }
 });
 
-const hm =
-  location.hash.match(HR) || (localStorage.getItem("v") || "").match(HR);
+(async () => {
+  await initI18n();
 
-if (hm) {
-  V.z = +hm[1];
-  V.x = X(+hm[3]);
-  V.y = Y(+hm[2]);
-} else if (C.ll) {
-  V.z = 12;
-  V.x = X(C.ll[1]);
-  V.y = Y(C.ll[0]);
-}
+  const hm =
+    location.hash.match(HR) || (localStorage.getItem("v") || "").match(HR);
 
-clampV();
+  if (hm) {
+    V.z = +hm[1];
+    V.x = X(+hm[3]);
+    V.y = Y(+hm[2]);
+  } else if (C.ll) {
+    V.z = 12;
+    V.x = X(C.ll[1]);
+    V.y = Y(C.ll[0]);
+  }
 
-theme();
+  clampV();
 
-showUser();
+  theme();
 
-bgInit();
+  showUser();
 
-CRSUI.init();
+  bgInit();
 
-setTool("sel");
+  CRSUI.init();
 
-loadDraft();
+  setTool("sel");
 
-size();
+  loadDraft();
 
-changed();
+  size();
 
-refresh();
+  changed();
 
-oauthReturn();
+  refresh();
 
-hashObj();
+  oauthReturn();
 
-if (tok) whoami().then(mlStart, mlStart);
+  hashObj();
 
-READY = 1;
+  if (tok) whoami().then(mlStart, mlStart);
 
-pwaInit();
+  READY = 1;
+
+  pwaInit();
+
+  applyI18n();
+})();

@@ -57,7 +57,7 @@ async function loadNotes() {
     if (sel && sel.t == "o" && !notes.has(sel.id)) notes.set(sel.id, sel.o);
     draw();
   } catch (x) {
-    if (my == nt && L.n) msg("notes failed: " + x.message);
+    if (my == nt && L.n) msg(t("notes.failed", { msg: x.message }), 0, 1);
   }
 }
 
@@ -65,12 +65,12 @@ async function postNote(text) {
   // selecting anything, reloading or leaving the note tool clears pnote while
   // the note sheet can still be open. posting then used to throw.
   if (!pnote) {
-    msg("pick a spot on the map first");
+    msg(t("note.pick_spot"));
     return;
   }
   text = text.trim();
   if (!text) {
-    msg("empty note");
+    msg(t("note.empty"));
     return;
   }
   const p = new URLSearchParams({
@@ -88,16 +88,16 @@ async function postNote(text) {
     // the sheet is a phone affordance. asking for it on desktop left the
     // global sheetOn flag stuck true for the rest of the session.
     if (MOB()) sheet(1);
-    msg("note " + n.id + " created");
+    msg(t("note.created", { id: n.id }));
   } catch (x) {
-    msg("note failed: " + x.message);
+    msg(t("note.failed", { msg: x.message }), 0, 1);
   }
 }
 
 async function nact(n, a, text) {
   if (!need()) return;
   if (a == "comment" && !text.trim()) {
-    msg("empty comment");
+    msg(t("note.empty_comment"));
     return;
   }
   try {
@@ -119,6 +119,6 @@ async function nact(n, a, text) {
     select("o", m.id, m);
     return m;
   } catch (x) {
-    msg("note action failed: " + x.message);
+    msg(t("note.action_failed", { msg: x.message }), 0, 1);
   }
 }

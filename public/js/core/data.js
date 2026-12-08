@@ -754,13 +754,13 @@ const PGL = {
 };
 
 const hint = {
-  sel: "click an object to select it. drag the map to pan!",
-  node: "click the map to add a point. it snaps to what is highlighted!",
-  way: "click to add nodes. shift locks 45 degrees, alt disables snap!",
-  area: "click to add corners, click the first point or enter to finish!",
-  rect: "click two corners, then click to set the width!",
-  circle: "click the center, then click the edge!",
-  note: "click the map to place a note!",
+  sel: "hint.sel",
+  node: "hint.node",
+  way: "hint.way",
+  area: "hint.area",
+  rect: "hint.rect",
+  circle: "hint.circle",
+  note: "hint.note",
 };
 
 const ROLES =

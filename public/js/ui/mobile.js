@@ -159,10 +159,10 @@ function plusMenu() {
     return;
   }
   popup([
-    ["auto (detect from the drawing)", () => plus("auto")],
-    ["point", () => plus("point")],
-    ["line (draw it)", () => plus("line")],
-    ["area (draw it)", () => plus("area")],
+    [t("ms.plus_auto"), () => plus("auto")],
+    [t("ms.plus_point"), () => plus("point")],
+    [t("ms.plus_line"), () => plus("line")],
+    [t("ms.plus_area"), () => plus("area")],
   ]);
 }
 
@@ -189,10 +189,7 @@ function startShape(mode) {
   if (end && ways.get(end.w.id)) draft.cont = end;
   draw();
   rab();
-  toast(
-    (mode == "area" ? "area" : "line") +
-      ": tap the map or + to add points, then finish",
-  );
+  toast(t(mode == "area" ? "ms.hint_area" : "ms.hint_line"));
 }
 
 function plus(mode) {
@@ -211,7 +208,7 @@ function plus(mode) {
         return;
       }
       if (last && Math.hypot(last.x - px, last.y - py) * SC() < 3) {
-        msg("pan the map to place the next point");
+        msg(t("ms.pan_hint"));
         return;
       }
       lastClick = null;
@@ -362,15 +359,16 @@ function rab() {
     d.append(
       el("div", {
         className: "abt",
-        textContent:
-          (area ? "area" : "line") +
-          ": " +
-          draft.length +
-          (draft.length == 1 ? " point" : " points"),
+        textContent: t(area ? "ms.draft_area" : "ms.draft_line", {
+          n: draft.length,
+        }),
       }),
-      el("button", { textContent: "finish", onclick: () => finish(area) }),
       el("button", {
-        textContent: "undo point",
+        textContent: t("app.finish"),
+        onclick: () => finish(area),
+      }),
+      el("button", {
+        textContent: t("app.undo_point"),
         disabled: draft.length <= min,
         onclick: () => {
           draft.pop();
@@ -383,7 +381,10 @@ function rab() {
           }
         },
       }),
-      el("button", { textContent: "cancel", onclick: () => setTool("sel") }),
+      el("button", {
+        textContent: t("app.cancel"),
+        onclick: () => setTool("sel"),
+      }),
     );
     return;
   }
@@ -392,9 +393,12 @@ function rab() {
   d.textContent = "";
   if (sel.t == "o") {
     d.append(
-      el("div", { className: "abt", textContent: "note " + sel.id }),
+      el("div", {
+        className: "abt",
+        textContent: t("note.name", { id: sel.id }),
+      }),
       el("button", {
-        textContent: "open",
+        textContent: t("app.open"),
         onclick: () => {
           sheet(1);
           rsel();
@@ -413,17 +417,17 @@ function rab() {
     ),
     el("button", {
       id: "abt",
-      textContent: "tags",
+      textContent: t("app.tags"),
       onclick: () => acts.tags(),
     }),
-    el("button", { textContent: "copy", onclick: () => acts.copy() }),
+    el("button", { textContent: t("app.copy"), onclick: () => acts.copy() }),
     el("button", {
-      textContent: "paste",
+      textContent: t("app.paste"),
       onclick: () => acts.paste(),
       disabled: !clip,
     }),
-    el("button", { textContent: "delete", onclick: () => acts.del() }),
-    el("button", { textContent: "more", onclick: () => acts.more() }),
+    el("button", { textContent: t("app.delete"), onclick: () => acts.del() }),
+    el("button", { textContent: t("app.more"), onclick: () => acts.more() }),
   );
 }
 
@@ -450,7 +454,7 @@ function lpick(x, y) {
     const dx = n.x * S + ox - x,
       dy = n.y * S + oy - y;
     if (dx * dx + dy * dy < rn)
-      it.push(["note " + n.id, () => select("o", n.id, n)]);
+      it.push([t("note.name", { id: n.id }), () => select("o", n.id, n)]);
   });
   giQueryNodes(u - mn, v - mn, u + mn, v + mn).forEach((n) => {
     if (n.st == 3 || !(sv || n.st || has(n.t) || so.has(n.id))) return;
@@ -483,7 +487,7 @@ function lpick(x, y) {
     }
   });
   if (!it.length) {
-    msg("nothing here");
+    msg(t("imagery.nothing_here"));
     return;
   }
   popup(it.slice(0, 8), x, y);

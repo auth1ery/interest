@@ -115,7 +115,7 @@ function zoomAll(r) {
     } else growRel(o);
   }
   if (x1 < x0) {
-    msg("no loaded geometry to zoom to");
+    msg(t("find.zoom_empty"));
     return;
   }
   fit(x0, y0, x1, y1);
@@ -127,7 +127,7 @@ function rfind() {
   const box = el("div", { id: "fdr" }),
     inp = el("input", {
       size: 30,
-      placeholder: "highway=residential !name type:way",
+      placeholder: t("find.placeholder"),
       spellcheck: false,
       autocomplete: "off",
       oninput: () => paint(),
@@ -135,29 +135,27 @@ function rfind() {
     paint = () => {
       box.textContent = "";
       if (!inp.value.trim()) {
-        box.append(
-          "key=value, key=*, key!=value, key~regex, !key, has:key, type:way, is:new, or a name",
-        );
+        box.append(t("find.syntax"));
         return;
       }
       let r;
       try {
         r = frun(inp.value);
       } catch (e) {
-        box.append("bad query");
+        box.append(t("find.bad"));
         return;
       }
       if (!r.length) {
-        box.append("no matches in loaded data");
+        box.append(t("find.none"));
         return;
       }
       box.append(
         el(
           "div",
           null,
-          r.length + " match(es) ",
+          t("find.matches", { n: r.length }) + " ",
           el("button", {
-            textContent: "zoom to all",
+            textContent: t("find.zoom_all"),
             onclick: () => zoomAll(r),
           }),
         ),
@@ -177,9 +175,14 @@ function rfind() {
           ),
         ),
       );
-      if (r.length > 100) box.append("showing the first 100");
+      if (r.length > 100) box.append(t("find.first"));
     };
-  d.append(el("b", { textContent: "find in loaded data" }), el("br"), inp, box);
+  d.append(
+    el("b", { textContent: t("find.title") }),
+    el("br"),
+    inp,
+    box,
+  );
   paint();
   inp.focus();
 }

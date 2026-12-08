@@ -180,11 +180,11 @@ function select(t, id, o, at) {
 
 const need = () => {
   if (upBusy) {
-    msg("upload in progress");
+    msg(t("edit.upload_in_progress"));
     return 0;
   }
   if (!tok) {
-    msg("login to edit");
+    msg(t("edit.login_to_edit"));
     // on a phone the status line is easy to miss: open the menu, it has login
     if (MOB() && pcur != "st") pane("st");
     return 0;
@@ -245,14 +245,7 @@ async function resolveConflict(text) {
   const s = j.elements && j.elements[0];
   if (!s) return false;
   DIFF.base.delete(k + id);
-  if (
-    confirm(
-      type +
-        " " +
-        id +
-        " was changed on the server! ok keeps your version, cancel takes theirs",
-    )
-  ) {
+  if (confirm(t("edit.conflict", { type: t("object." + k), id }))) {
     o.v = s.version;
     setMeta(o, s);
     return true;
@@ -321,7 +314,7 @@ function touch(o) {
 
 function undo() {
   if (upBusy) {
-    msg("upload in progress");
+    msg(t("edit.upload_in_progress"));
     return;
   }
   if (draft.length) {
@@ -335,7 +328,7 @@ function undo() {
   }
   const a = hist.pop();
   if (!a) {
-    msg("nothing to undo");
+    msg(t("edit.nothing_to_undo"));
     return;
   }
   redoS.push(swapState(a));
@@ -345,12 +338,12 @@ function undo() {
 
 function redo() {
   if (upBusy) {
-    msg("upload in progress");
+    msg(t("edit.upload_in_progress"));
     return;
   }
   const a = redoS.pop();
   if (!a) {
-    msg("nothing to redo");
+    msg(t("edit.nothing_to_redo"));
     return;
   }
   hist.push(swapState(a));
@@ -480,23 +473,26 @@ function hover(e) {
       k = s.close ? "c" : s.h ? s.h.k + s.h.o.id + (s.h.i ?? "") : "";
     hov = s;
     c.style.cursor = s.h || s.close ? "pointer" : "crosshair";
-    if (draft.length)
+    if (draft.length) {
+      const vars = {
+        tool: t("tool." + tool),
+        n: draft.length,
+        len: draftLen(s.u, s.v),
+      };
       msg(
-        tool +
-          ": " +
-          draft.length +
-          " points, " +
-          draftLen(s.u, s.v) +
-          (s.close
-            ? ", click to close"
+        t(
+          s.close
+            ? "edit.hover_close"
             : s.h
               ? s.h.k == "n"
-                ? ", snapping to node"
-                : ", snapping to way"
-              : "") +
-          ", enter finishes",
+                ? "edit.hover_node"
+                : "edit.hover_way"
+              : "edit.hover",
+          vars,
+        ),
         true,
       );
+    }
     if (draft.length || k != hk) {
       hk = k;
       draw();
@@ -519,7 +515,7 @@ function zoomSel() {
   if (!o || sel.t == "o") return;
   if (sel.t == "n") {
     if (!Number.isFinite(o.lat) || !Number.isFinite(o.lon)) {
-      msg("no position for this node");
+      msg(t("edit.no_position"));
       return;
     }
     jump(o.lat, o.lon, Math.max(V.z, 19));
@@ -549,7 +545,7 @@ function zoomSel() {
     }
   }
   if (x1 < x0) {
-    msg("no members loaded, use load all");
+    msg(t("edit.no_members"));
     return;
   }
   fit(x0, y0, x1, y1);
@@ -640,14 +636,16 @@ function click(x, y, alt, shift) {
   draft.push(p);
   draw();
   rab();
-  msg(tool + ": " + draft.length + " points, enter or double-click finishes");
+  msg(
+    t("edit.points", { tool: t("tool." + tool), n: draft.length }),
+  );
 }
 
 function finish(closed) {
   const cont = draft.cont,
     pts = cont ? draft.slice(1) : draft;
   if (cont ? !pts.length : draft.length < (closed ? 3 : 2)) {
-    msg(closed ? "an area needs 3+ points!" : "a line needs 2+ points!");
+    msg(t(closed ? "edit.area_points" : "edit.line_points"));
     return;
   }
   if (!need()) return;
@@ -658,7 +656,7 @@ function finish(closed) {
     hov = null;
     hk = "";
     draw();
-    msg("the line you were continuing is gone");
+    msg(t("edit.continue_gone"));
     return;
   }
   // a draft can outlive a node it was snapped to (an old draft, a reload, a

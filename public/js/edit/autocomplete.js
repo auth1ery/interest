@@ -248,7 +248,7 @@ async function showGuide(k, v, vi) {
   const my = ++gtok;
   box.textContent = "";
   if (!k) {
-    box.append(el("small", { textContent: "focus a tag to see its guide" }));
+    box.append(el("small", { textContent: t("guide.focus") }));
     return;
   }
   const kd = KDB[k],
@@ -282,7 +282,7 @@ async function showGuide(k, v, vi) {
     ln(
       "https://wiki.openstreetmap.org/wiki/" +
         (v ? "Tag:" + ek + "=" + ev : "Key:" + ek),
-      "wiki",
+      t("guide.wiki"),
     ),
     " ",
     ln(
@@ -295,7 +295,7 @@ async function showGuide(k, v, vi) {
     vals,
   );
   if (!v && kd && kd.v.length) {
-    vals.append(el("small", { textContent: "common values: " }));
+    vals.append(el("small", { textContent: t("guide.common") + " " }));
     kd.v
       .slice(0, 24)
       .forEach((x) => vals.append(chip(x, TV[k + "=" + x] || "")));
@@ -306,11 +306,11 @@ async function showGuide(k, v, vi) {
         v ? { key: k, value: v } : { key: k },
       ),
       en = w.find((x) => x.lang == "en"),
-      t = en && (en.description || en.desc);
+      wd = en && (en.description || en.desc);
     if (my != gtok) return;
-    if (t) {
-      if (dsc.textContent) more.textContent = "wiki: " + t;
-      else dsc.textContent = t;
+    if (wd) {
+      if (dsc.textContent) more.textContent = t("guide.wiki_desc", { text: wd });
+      else dsc.textContent = wd;
     }
   } catch (e) {}
   try {
@@ -322,13 +322,13 @@ async function showGuide(k, v, vi) {
     if (v) {
       const m = vs.find((x) => x.value == v);
       if (m) {
-        vals.textContent = "used " + cnt(m.count) + " times";
+        vals.textContent = t("guide.used", { n: cnt(m.count) });
         if (m.description && !dsc.textContent) dsc.textContent = m.description;
       } else
-        vals.textContent = "not a known value for " + k + ", check the wiki";
+        vals.textContent = t("guide.unknown_value", { key: k });
     } else if (vs.length) {
       vals.textContent = "";
-      vals.append(el("small", { textContent: "most used: " }));
+      vals.append(el("small", { textContent: t("guide.most_used") + " " }));
       vs.forEach((x) =>
         vals.append(
           chip(

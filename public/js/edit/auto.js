@@ -230,11 +230,11 @@ function autoRun() {
     return;
   }
   if (img.err == "tile") {
-    msg("autocomplete: imagery tiles did not load, try again");
+    msg(t("auto.no_tiles"));
     return;
   }
   if (img.err) {
-    msg("autocomplete: imagery blocked by cors, try another layer");
+    msg(t("auto.cors"));
     return;
   }
   const lx = tl[0] * W - img.x0,
@@ -246,7 +246,7 @@ function autoRun() {
   let dir = [dx / len, dy / len];
   const ref = refColor(img, lx, ly, dir, len);
   if (!ref) {
-    msg("autocomplete: last point is outside the imagery");
+    msg(t("auto.outside"));
     return;
   }
   const col = ref.c.slice(),
@@ -254,19 +254,21 @@ function autoRun() {
     a0 = xsec(img, lx, ly, dir[0], dir[1], 40, col, thr),
     r0 = region(a0, 40, thr, 4);
   if (!r0 || r0.a <= -39 || r0.b >= 39) {
-    msg("autocomplete: no clear line colour at the last point");
+    msg(t("auto.no_line"));
     return;
   }
   let refW = Math.max(2, Math.min(40, r0.w)),
     pos = [lx, ly],
     bad = 0,
+    edge = false,
     why = "";
   const pts = [pos];
   for (let i = 0; i < AUTO.max; i++) {
     const bx = pos[0] + dir[0] * AUTO.step,
       by = pos[1] + dir[1] * AUTO.step;
     if (bx < 48 || by < 48 || bx > img.size - 48 || by > img.size - 48) {
-      why = "window edge, accept to keep going";
+      edge = true;
+      why = t("auto.why_edge");
       break;
     }
     const R = Math.ceil(refW * 2.5) + 6,
@@ -274,12 +276,13 @@ function autoRun() {
       arr = xsec(img, bx, by, dir[0], dir[1], R, col, thr),
       rg = region(arr, R, thr, reach);
     let miss = "";
-    if (!rg) miss = "colour changed";
+    if (!rg) miss = t("auto.why_colour");
     else if (
       sideRun(arr, R, thr, rg.a, rg.b, Math.max(3, Math.round(refW * 0.6)))
     )
-      miss = "junction or parallel feature";
-    else if (rg.w / refW < 0.5 || rg.w / refW > 1.8) miss = "width changed";
+      miss = t("auto.why_junction");
+    else if (rg.w / refW < 0.5 || rg.w / refW > 1.8)
+      miss = t("auto.why_width");
     if (miss) {
       if (++bad >= 2) {
         why = miss;
@@ -305,13 +308,13 @@ function autoRun() {
     pos = cen;
     pts.push(pos);
   }
-  if (!why) why = "step limit";
-  const back = why.startsWith("window") ? 0 : bad + AUTO.back;
+  if (!why) why = t("auto.why_steps");
+  const back = edge ? 0 : bad + AUTO.back;
   pts.length = Math.max(1, pts.length - back);
   const sp = dp(pts, 1.2);
   if (pts.length < 4 || sp.length < 2) {
     AUTO.g = null;
-    msg("autocomplete: " + why);
+    msg(t("auto.aborted", { why }));
     draw();
     return;
   }
@@ -327,9 +330,7 @@ function autoRun() {
     pa = pb;
   }
   AUTO.g = { pts: out, len: fm(tot), why };
-  msg(
-    "autocomplete stopped: " + why + ". can be inaccurate, check the imagery",
-  );
+  msg(t("auto.stopped", { why }));
   draw();
 }
 
@@ -396,7 +397,7 @@ function autoToggle() {
     localStorage.setItem("ac", AUTO.en ? "1" : "0");
   } catch (e) {}
   autoClear();
-  msg("autocomplete " + (AUTO.en ? "on" : "off"));
+  msg(t("auto.toggle", { state: t(AUTO.en ? "app.on" : "app.off") }));
 }
 
 function autoAccept() {
@@ -407,12 +408,7 @@ function autoAccept() {
   )
     return;
   if (!AUTO.ack) {
-    if (
-      !confirm(
-        "autocomplete is a guess from imagery colour and can be wrong. check every node or trace against the imagery before uploading! accept?",
-      )
-    )
-      return;
+    if (!confirm(t("auto.confirm"))) return;
     AUTO.ack = 1;
   }
   hov = null;
@@ -422,14 +418,14 @@ function autoAccept() {
     AUTO.g = null;
     AUTO.sig = "";
     finish(true);
-    msg("accepted area, tag it and check the outline against the imagery");
+    msg(t("auto.accepted_area"));
     return;
   }
   for (const p of a.pts) draft.push({ x: p.x, y: p.y });
   AUTO.g = null;
   AUTO.sig = "";
   draw();
-  msg("accepted " + a.pts.length + " points, check them against the imagery");
+  msg(t("auto.accepted_points", { n: a.pts.length }));
 }
 
 function autoDraw(S, ox, oy) {
@@ -437,9 +433,9 @@ function autoDraw(S, ox, oy) {
   if (!a || (!a.closed && !draft.length)) return;
   const col = dm ? "#ff0" : "#d60",
     l1 = a.closed
-      ? "tab accept area, " + a.len + " | esc dismiss"
-      : "tab accept " + a.pts.length + " pts, " + a.len + " | esc dismiss",
-    l2 = "may be inaccurate, check against imagery";
+      ? t("auto.label_area", { len: a.len })
+      : t("auto.label_line", { n: a.pts.length, len: a.len }),
+    l2 = t("auto.label_warn");
   let ax, ay;
   g.save();
   g.strokeStyle = g.fillStyle = col;
@@ -602,11 +598,11 @@ function autoArea() {
     return;
   }
   if (img.err == "tile") {
-    msg("autocomplete: imagery tiles did not load, try again");
+    msg(t("auto.no_tiles"));
     return;
   }
   if (img.err) {
-    msg("autocomplete: imagery blocked by cors, try another layer");
+    msg(t("auto.cors"));
     return;
   }
   const gw = (img.size / f) | 0,
@@ -713,11 +709,11 @@ function autoArea() {
     }
   }
   if (edge) {
-    msg("autocomplete: region is bigger than the window, zoom out!");
+    msg(t("auto.region_big"));
     return;
   }
   if (area < 30) {
-    msg("autocomplete: region too small or too noisy here");
+    msg(t("auto.region_small"));
     return;
   }
   const m2 = new Uint8Array(n),
@@ -734,7 +730,7 @@ function autoArea() {
     }
   const ring = mtrace(m2, gw, gw);
   if (!ring || ring.length < 8) {
-    msg("autocomplete: could not outline this region!");
+    msg(t("auto.outline"));
     return;
   }
   const closed = ring.concat([ring[0]]);
@@ -746,7 +742,7 @@ function autoArea() {
   }
   simp.pop();
   if (simp.length < 3) {
-    msg("autocomplete: could not outline this region!");
+    msg(t("auto.outline"));
     return;
   }
   const out = simp.map((q) => ({
@@ -768,7 +764,7 @@ function autoArea() {
     ar += ax * by - bx * ay;
   }
   AUTO.g = { closed: true, pts: out, len: fa(Math.abs(ar) / 2), why: "" };
-  msg("autocomplete area ready. can be inaccurate, check the imagery");
+  msg(t("auto.area_ready"));
   draw();
 }
 

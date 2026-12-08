@@ -114,12 +114,18 @@
     var d = document.createElement("div");
     d.id = "tm";
     d.setAttribute("role", "dialog");
-    d.setAttribute("aria-label", "error reporting");
-    d.innerHTML =
-      "<b>help fix bugs, pretty please??</b>" +
-      "<p>interest sends error reports (what broke, your browser, the page url without your map position) to rollbar (an error tracking application, NOT sentry) so we can fix problems. the error reports do NOT also send over private data like ip addresses. you can turn this off anytime in map data.</p>" +
-      '<button data-c="on">okay (recommended)</button> ' +
-      '<button data-c="off">no thanks..</button>';
+    d.setAttribute("aria-label", t("telemetry.aria"));
+    var b = document.createElement("b");
+    b.textContent = t("telemetry.title");
+    var p = document.createElement("p");
+    p.textContent = t("telemetry.body");
+    var on = document.createElement("button");
+    on.setAttribute("data-c", "on");
+    on.textContent = t("telemetry.yes");
+    var off = document.createElement("button");
+    off.setAttribute("data-c", "off");
+    off.textContent = t("telemetry.no");
+    d.append(b, p, on, " ", off);
     d.addEventListener("click", function (e) {
       var c = e.target.getAttribute && e.target.getAttribute("data-c");
       if (c) choose(c);
@@ -134,5 +140,5 @@
   }
 
   apply();
-  notice();
+  i18nWhenReady(notice);
 })();

@@ -89,11 +89,11 @@ async function mpImport(files) {
       );
       n++;
     } catch (e) {
-      msg("import failed: " + f.name);
+      msg(t("player.import_failed", { name: f.name }), 0, 1);
       break;
     }
   }
-  if (n) msg("imported " + n + " track" + (n == 1 ? "" : "s"), true);
+  if (n) msg(t("player.imported", { n }), true);
   if (navigator.storage && navigator.storage.persist)
     navigator.storage.persist();
   await mpLoad();
@@ -120,7 +120,7 @@ async function mpPlay(i) {
     if (it.id) {
       const r = await adbDo("readonly", (s) => s.get(it.id));
       if (!r) {
-        msg("track missing");
+        msg(t("player.track_missing"));
         return;
       }
       MP.url = URL.createObjectURL(r.blob);
@@ -130,7 +130,7 @@ async function mpPlay(i) {
     mpCtl();
     await au.play();
   } catch (e) {
-    if (e.name != "AbortError") msg("playback failed");
+    if (e.name != "AbortError") msg(t("player.playback_failed"), 0, 1);
   }
   mpCtl();
 }
@@ -175,7 +175,10 @@ function mpCtl() {
   const it = MP.q[MP.i],
     b = $("mpb");
   b.hidden = !it;
-  if (it) b.textContent = (au.paused ? "play: " : "pause: ") + it.name;
+  if (it)
+    b.textContent = t(au.paused ? "player.play" : "player.pause", {
+      name: it.name,
+    });
   if ("mediaSession" in navigator)
     navigator.mediaSession.playbackState = it
       ? au.paused
@@ -183,10 +186,14 @@ function mpCtl() {
         : "playing"
       : "none";
   if (!$("mpp")) return;
-  $("mpp").textContent = au.paused ? "play" : "pause";
-  $("mps").textContent = "shuffle: " + (MP.shuf ? "on" : "off");
-  $("mpr").textContent = "repeat: " + ["off", "all", "one"][MP.rep];
-  $("mpn").textContent = it ? it.name : "nothing playing";
+  $("mpp").textContent = t(au.paused ? "app.play" : "app.pause");
+  $("mps").textContent = t("player.shuffle", {
+    state: t(MP.shuf ? "app.on" : "app.off"),
+  });
+  $("mpr").textContent = t("player.repeat", {
+    state: t(["app.off", "player.all", "player.one"][MP.rep]),
+  });
+  $("mpn").textContent = it ? it.name : t("player.nothing");
 }
 
 function mpTime() {
@@ -205,13 +212,11 @@ async function mpUsage() {
   if (!d || !navigator.storage || !navigator.storage.estimate) return;
   const e = await navigator.storage.estimate(),
     p = navigator.storage.persisted ? await navigator.storage.persisted() : 0;
-  d.textContent =
-    "storage " +
-    mb(e.usage) +
-    " of " +
-    mb(e.quota) +
-    " mb" +
-    (p ? ", persistent" : ", may be evicted");
+  d.textContent = t("player.storage", {
+    used: mb(e.usage),
+    total: mb(e.quota),
+    state: t(p ? "player.persistent" : "player.evicted"),
+  });
 }
 
 function mpLists() {
@@ -219,14 +224,17 @@ function mpLists() {
     s = $("mst");
   if (!l || !s) return;
   l.textContent = "";
-  if (!MP.lib.length) l.append("no tracks");
-  MP.lib.forEach((t, i) =>
+  if (!MP.lib.length) l.append(t("player.no_tracks"));
+  MP.lib.forEach((tr, i) =>
     l.append(
       el(
         "div",
         null,
         el("button", {
-          textContent: t.name + " (" + (t.size / 1048576).toFixed(1) + " mb)",
+          textContent: t("player.track", {
+            name: tr.name,
+            size: (tr.size / 1048576).toFixed(1),
+          }),
           onclick: () => {
             MP.q = MP.lib.map((x) => ({ id: x.id, name: x.name }));
             mpPlay(i);
@@ -234,16 +242,16 @@ function mpLists() {
         }),
         el("button", {
           textContent: "+",
-          title: "queue",
+          title: t("player.queue"),
           onclick: () => {
-            MP.q.push({ id: t.id, name: t.name });
-            msg("queued " + t.name, true);
+            MP.q.push({ id: tr.id, name: tr.name });
+            msg(t("player.queued", { name: tr.name }), true);
           },
         }),
         el("button", {
           textContent: "x",
-          title: "delete",
-          onclick: () => mpDel(t.id),
+          title: t("app.delete"),
+          onclick: () => mpDel(tr.id),
         }),
       ),
     ),
@@ -264,7 +272,7 @@ function mpLists() {
         }),
         el("button", {
           textContent: "x",
-          title: "remove",
+          title: t("app.remove"),
           onclick: () => {
             st.splice(i, 1);
             stnSet(st);
@@ -314,16 +322,16 @@ function mpInit() {
         if (isFinite(au.duration)) au.currentTime = +sk.value;
       },
     }),
-    sn = el("input", { size: 12, placeholder: "station name" }),
+    sn = el("input", { size: 12, placeholder: t("player.station_name") }),
     su = el("input", { size: 24, placeholder: "https://host/stream" });
   d.append(
-    el("b", { textContent: "music" }),
+    el("b", { textContent: t("tb.music") }),
     el("div", { id: "mpn" }),
-    btn("prev", () => mpNext(-1)),
-    btn("play", mpToggle, "mpp"),
-    btn("next", () => mpNext(1)),
+    btn(t("app.prev"), () => mpNext(-1)),
+    btn(t("app.play"), mpToggle, "mpp"),
+    btn(t("app.next"), () => mpNext(1)),
     btn(
-      "shuffle: off",
+      t("player.shuffle", { state: t("app.off") }),
       () => {
         MP.shuf ^= 1;
         mpCtl();
@@ -331,7 +339,7 @@ function mpInit() {
       "mps",
     ),
     btn(
-      "repeat: off",
+      t("player.repeat", { state: t("app.off") }),
       () => {
         MP.rep = (MP.rep + 1) % 3;
         mpCtl();
@@ -341,21 +349,21 @@ function mpInit() {
     el("br"),
     sk,
     el("hr"),
-    el("b", { textContent: "library" }),
+    el("b", { textContent: t("player.library") }),
     el("br"),
     fi,
     el("div", { id: "mpl" }),
     el("div", { id: "mpu" }),
     el("hr"),
-    el("b", { textContent: "radio" }),
+    el("b", { textContent: t("player.radio") }),
     el("br"),
     sn,
     su,
-    btn("add", () => {
+    btn(t("app.add"), () => {
       const n = sn.value.trim(),
         u = su.value.trim();
       if (!n || !/^https:\/\/\S+$/.test(u)) {
-        msg("station needs a name and an https url");
+        msg(t("player.station_bad"));
         return;
       }
       const st = stnGet();
@@ -369,7 +377,7 @@ function mpInit() {
   au.onplay = au.onpause = mpCtl;
   au.onloadedmetadata = au.ontimeupdate = mpTime;
   au.onerror = () => {
-    if (au.getAttribute("src")) msg("playback failed");
+    if (au.getAttribute("src")) msg(t("player.playback_failed"), 0, 1);
   };
   au.onended = () => {
     if (MP.rep == 2) {
@@ -391,4 +399,4 @@ function mpInit() {
   }
 }
 
-mpInit();
+i18nWhenReady(mpInit);

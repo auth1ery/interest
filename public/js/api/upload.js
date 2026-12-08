@@ -115,8 +115,7 @@ function osc(id) {
 
 function check() {
   const n = P.c + P.m + P.d;
-  if (n > 10000)
-    return "too many changes for one changeset (" + n + " of 10000)";
+  if (n > 10000) return t("upload.too_many", { n });
   const used = new Set();
   ways.forEach((w) => {
     if (w.st != 3) w.n.forEach((i) => used.add(i));
@@ -129,13 +128,13 @@ function check() {
   });
   for (const w of ways.values())
     if (w.st == 2 && !has(w.t) && !rel.has("w" + w.id))
-      return "new way " + w.id + " has no tags";
+      return t("upload.way_no_tags", { id: w.id });
   for (const n of nodes.values())
     if (n.st == 2 && !has(n.t) && !used.has(n.id))
-      return "new node " + n.id + " has no tags";
+      return t("upload.node_no_tags", { id: n.id });
   for (const r of rels.values())
     if (r.st == 2 && !r.t.type)
-      return "new relation " + r.id + " needs a type tag";
+      return t("upload.rel_no_type", { id: r.id });
   return "";
 }
 
@@ -146,26 +145,26 @@ function suggestComment() {
       if (!o.st || !has(o.t)) return;
       const p = presetOf(o),
         k =
-          (o.st == 2 ? "add" : o.st == 1 ? "update" : "delete") +
-          " " +
-          (p ? p.l.toLowerCase() : "feature");
+          t(o.st == 2 ? "app.add" : o.st == 1 ? "cmt.update" : "app.delete") +
+          "|" +
+          (p ? p.l.toLowerCase() : t("cmt.feature"));
       g.set(k, (g.get(k) || 0) + 1);
     });
-  if (!g.size) return "update map geometry";
+  if (!g.size) return t("cmt.default");
   const parts = [...g]
     .sort((a, b) => b[1] - a[1])
     .slice(0, 3)
     .map(([k, n]) => {
-      const [a, ...r] = k.split(" ");
-      return a + " " + n + " " + r.join(" ") + (n > 1 ? "s" : "");
+      const [a, w] = k.split("|");
+      return t("cmt.part", { action: a, what: w, n });
     });
-  const s = parts.join(", ") + (g.size > 3 ? " and more" : "");
-  return (s[0].toUpperCase() + s.slice(1)).slice(0, 255);
+  const s = parts.join(", ") + (g.size > 3 ? ", " + t("cmt.and_more") : "");
+  return s.slice(0, 255);
 }
 
 function exportOsc() {
   if (!pending()) {
-    msg("no changes to export");
+    msg(t("upload.no_export"));
     return;
   }
   const b = new Blob(['<?xml version="1.0" encoding="UTF-8"?>' + osc(0)], {
@@ -186,7 +185,7 @@ function exportOsc() {
 
 function importOsc(s) {
   if (pending()) {
-    msg("save or discard your changes first");
+    msg(t("msg.save_first"));
     return;
   }
   const d = new DOMParser().parseFromString(s, "text/xml");
@@ -194,7 +193,7 @@ function importOsc(s) {
     d.getElementsByTagName("parsererror").length ||
     !d.getElementsByTagName("osmChange").length
   ) {
-    msg("not a valid osc file");
+    msg(t("upload.bad_osc"));
     return;
   }
   const tg = (e) => {
@@ -289,7 +288,7 @@ function importOsc(s) {
     }
     fit(x0, y0, x1, y1);
   }
-  msg("imported " + cnt + " objects from osc");
+  msg(t("upload.imported", { n: cnt }));
 }
 
 function pickOsc() {
@@ -313,10 +312,7 @@ const draftBC =
 if (draftBC)
   draftBC.onmessage = (e) => {
     if (e.data && e.data.t != tabId && pending())
-      toast(
-        "another tab is editing too, drafts will overwrite each other",
-        10000,
-      );
+      toast(t("upload.other_tab"), 10000);
   };
 
 async function saveDraftNow() {
@@ -359,7 +355,7 @@ async function saveDraftNow() {
   }
   const ok = () => {
     draftWarn = 0;
-    if (ds) ds.textContent = "draft saved";
+    if (ds) ds.textContent = t("upload.draft_saved");
     if (draftBC) draftBC.postMessage({ t: tabId });
   };
   try {
@@ -374,10 +370,10 @@ async function saveDraftNow() {
     localStorage.setItem("dr", s);
     ok();
   } catch (e) {
-    if (ds) ds.textContent = "draft not saved";
+    if (ds) ds.textContent = t("upload.draft_failed");
     if (!draftWarn) {
       draftWarn = 1;
-      toast("could not save your draft, upload soon", 8000);
+      toast(t("upload.draft_warn"), 8000);
     }
   }
 }
@@ -416,13 +412,13 @@ async function upload() {
   // made meanwhile are thrown away by reset() when the first one finishes.
   if (upBusy) return;
   if (typeof rvBusy != "undefined" && rvBusy) {
-    msg("revert in progress");
+    msg(t("upload.revert_busy"));
     return;
   }
   if (!need()) return;
   const cm = cmt.trim();
   if (!cm) {
-    msg("changeset comment required bro");
+    msg(t("upload.comment_required"), 0, 1);
     return;
   }
   const bad = check();
@@ -469,9 +465,9 @@ async function upload() {
     view = "sel";
     sheet(0);
     reset();
-    msg("uploaded in changeset " + id, true);
-    toast("uploaded in changeset " + id, 15000, {
-      label: "open",
+    msg(t("upload.done", { id }), true);
+    toast(t("upload.done", { id }), 15000, {
+      label: t("app.open"),
       fn: () => open(C.web + "/changeset/" + id, "_blank", "noopener"),
     });
   } catch (x) {
@@ -479,10 +475,10 @@ async function upload() {
     if (x.s == 410 || (x.s == 409 && closed)) cs = 0;
     if (x.s == 409 && !closed && (await resolveConflict(x.message))) {
       changed();
-      msg("conflict resolved, review and upload again");
+      msg(t("upload.conflict_resolved"), 0, 1);
       return;
     }
-    msg("upload failed: " + x.message);
+    msg(t("upload.failed", { msg: x.message }), 0, 1);
     const b = $("upb");
     if (b) b.disabled = false;
   } finally {
@@ -490,7 +486,7 @@ async function upload() {
     const b = $("upb");
     if (b) {
       b.disabled = false;
-      b.textContent = "upload";
+      b.textContent = t("save.upload");
     }
   }
 }
@@ -594,8 +590,8 @@ async function loadDraft() {
           low = Math.min(low, o.id - 1);
       nid = low;
       if (dn.length || dw.length || dq.length)
-        toast("restored unsaved changes", 15000, {
-          label: "discard",
+        toast(t("upload.restored"), 15000, {
+          label: t("save.discard"),
           fn: () => reset(),
         });
     }

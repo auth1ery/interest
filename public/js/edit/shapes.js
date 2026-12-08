@@ -110,8 +110,8 @@ function toolToggle(t) {
   setTool(tool == t ? "sel" : t);
 }
 
-function setTool(t) {
-  tool = t;
+function setTool(mode) {
+  tool = mode;
   draft = [];
   SHP = [];
   pnote = null;
@@ -119,12 +119,12 @@ function setTool(t) {
   hov = null;
   hk = "";
   document.querySelectorAll('[data-a^="mode:"]').forEach((b) => {
-    b.textContent =
-      b.dataset.a.slice(5) == tool ? "[" + b.dataset.l + "]" : b.dataset.l;
+    const lbl = t(b.dataset.l);
+    b.textContent = b.dataset.a.slice(5) == tool ? "[" + lbl + "]" : lbl;
   });
-  c.style.cursor = t == "sel" ? "" : "crosshair";
-  if (t != "sel") select(null);
+  c.style.cursor = mode == "sel" ? "" : "crosshair";
+  if (mode != "sel") select(null);
   else rsel();
   draw();
-  msg(hint[t], true);
+  msg(t(hint[mode]), true);
 }

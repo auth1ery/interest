@@ -45,7 +45,7 @@ async function pwaInstall() {
     installEvt = null;
     showInstall();
   } else if (isIOS()) {
-    toast("tap the share button, then add to home screen", 7000);
+    toast(t("pwa.ios_install"), 7000);
   }
 }
 
@@ -58,7 +58,7 @@ addEventListener("beforeinstallprompt", (e) => {
 addEventListener("appinstalled", () => {
   installEvt = null;
   showInstall();
-  toast("installed");
+  toast(t("pwa.installed"));
 });
 
 function netState() {
@@ -69,12 +69,12 @@ function netState() {
 
 addEventListener("offline", () => {
   netState();
-  toast("offline. the map you loaded still works, saving needs a connection");
+  toast(t("pwa.offline"));
 });
 
 addEventListener("online", () => {
   netState();
-  toast("back online");
+  toast(t("pwa.online"));
   if (!READY) return;
   if (typeof failCount !== "undefined") failCount = 0;
   hold = 0;
@@ -100,8 +100,8 @@ async function pwaInit() {
     // the old code. do not reload by itself, there may be an edit in progress.
     navigator.serviceWorker.addEventListener("controllerchange", () => {
       if (!had) return;
-      toast("a new version is ready", 0, {
-        label: "reload",
+      toast(t("pwa.new_version"), 0, {
+        label: t("app.reload"),
         fn: () => location.reload(),
       });
     });

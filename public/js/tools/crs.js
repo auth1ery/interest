@@ -31,7 +31,7 @@ const CRSUI = (() => {
   const sel = () => ({ d: st.d, p: st.p });
 
   const rows = () => {
-    const r = [["geo", "latitude, longitude"]];
+    const r = [["geo", t("crs.geo")]];
     CRS.projs(st.d).forEach((p) => r.push([p.id, p.name]));
     return r;
   };
@@ -39,23 +39,22 @@ const CRSUI = (() => {
   const info = () => {
     const d = CRS.defs[st.d];
     const lines = [];
-    if (!d) lines.push("osm stores wgs 84, nothing to convert");
+    if (!d) lines.push(t("crs.wgs_only"));
     else {
       lines.push(d.note);
-      if (d.aka) lines.push("also: " + d.aka);
-      if (d.acc) lines.push("accuracy: " + d.acc);
+      if (d.aka) lines.push(t("crs.also", { names: d.aka }));
+      if (d.acc) lines.push(t("crs.accuracy", { value: d.acc }));
       lines.push(d.src);
       if (st.at) {
         if (!CRS.inside(st.d, st.at[0], st.at[1]))
-          lines.push("view is outside this datum's area of use");
+          lines.push(t("crs.outside"));
         else if (CRS.moves(st.d)) {
           const s = CRS.shift(st.d, st.at[0], st.at[1]);
           lines.push(
-            "same spot reads " +
-              s[0].toFixed(2) +
-              " m e, " +
-              s[1].toFixed(2) +
-              " m n vs wgs 84",
+            t("crs.shift", {
+              e: s[0].toFixed(2),
+              n: s[1].toFixed(2),
+            }),
           );
         }
       }
@@ -114,7 +113,12 @@ const CRSUI = (() => {
       return;
     }
     jump(r.lat, r.lon, Math.max(V.z, 17));
-    msg("moved to " + r.lat.toFixed(6) + ", " + r.lon.toFixed(6) + " (wgs 84)");
+    msg(
+      t("crs.moved", {
+        lat: r.lat.toFixed(6),
+        lon: r.lon.toFixed(6),
+      }),
+    );
   };
 
   const init = async () => {

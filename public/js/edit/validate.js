@@ -188,11 +188,12 @@ function validate(all) {
         out.push({
           m:
             w1 === w2
-              ? "self-intersection: " + title(w1, "way")
-              : "crossing, no junction: " +
-                title(w1, "way") +
-                " / " +
-                title(w2, "way"),
+              ? t("val.self_intersection", { way: title(w1, "way") })
+              : t("val.crossing", {
+                  a: title(w1, "way"),
+                  b: title(w2, "way"),
+                }),
+          ik: 0,
           t: "w",
           id: w1.id,
           x: p[0],
@@ -263,11 +264,11 @@ function validate(all) {
         for (const si of longSegs) testSeg(si);
         if (best)
           out.push({
-            m:
-              "almost a junction: " +
-              title(w, "way") +
-              " / " +
-              title(best.w, "way"),
+            m: t("val.almost_junction", {
+              a: title(w, "way"),
+              b: title(best.w, "way"),
+            }),
+            ik: 1,
             t: "n",
             id,
             x: n.x,
@@ -305,11 +306,11 @@ function validate(all) {
       if (comp.length <= VAL.island && (all || comp.some(isEd))) {
         const n = nodes.get(w0.n[0]);
         out.push({
-          m:
-            "disconnected highway, " +
-            comp.length +
-            " way(s): " +
-            title(w0, "way"),
+          m: t("val.disconnected", {
+            n: comp.length,
+            way: title(w0, "way"),
+          }),
+          ik: 1,
           t: "w",
           id: w0.id,
           x: n.x,
@@ -355,7 +356,8 @@ function validate(all) {
     if (out.length >= CAP) break;
     if (l.length < 2 || (!all && !l.some((n) => n.st))) continue;
     out.push({
-      m: "duplicate nodes (" + l.length + ") at the same spot",
+      m: t("val.duplicate", { n: l.length }),
+      ik: 0,
       t: "n",
       id: l[0].id,
       x: l[0].x,
@@ -386,7 +388,11 @@ function validate(all) {
           Math.PI;
         if (ang < 20)
           out.push({
-            m: "sharp angle " + ang.toFixed(0) + " deg: " + title(w, "way"),
+            m: t("val.sharp", {
+              angle: ang.toFixed(0),
+              way: title(w, "way"),
+            }),
+            ik: 2,
             t: "n",
             id: c0.id,
             x: c0.x,
@@ -400,12 +406,7 @@ function validate(all) {
 
 const VB = { sig: "", t: 0 };
 
-const ikind = (it) =>
-  /^(self-int|crossing|duplicate)/.test(it.m)
-    ? 0
-    : /^(disconnected|almost)/.test(it.m)
-      ? 1
-      : 2;
+const ikind = (it) => it.ik;
 
 function vrun(all) {
   VAL.list = validate(all);
@@ -439,7 +440,7 @@ function vbadge() {
   const n = VAL.list.length,
     e = $("vf");
   e.hidden = !n;
-  e.textContent = n + (n == 1 ? " issue" : " issues");
+  e.textContent = t("val.badge", { n });
   if (pcur == "vl") rvl();
 }
 
@@ -447,22 +448,22 @@ function rvl() {
   const d = $("pvl");
   d.textContent = "";
   d.append(
-    el("b", { textContent: "issues " }),
-    el("button", { textContent: "check edits", onclick: () => vrun(0) }),
-    el("button", { textContent: "check all loaded", onclick: () => vrun(1) }),
+    el("b", { textContent: t("val.issues") + " " }),
+    el("button", { textContent: t("val.check_edits"), onclick: () => vrun(0) }),
+    el("button", { textContent: t("val.check_all"), onclick: () => vrun(1) }),
     el("br"),
-    VAL.list.length +
-      " issue(s) " +
-      (VAL.all ? "in all loaded data" : "in your edits"),
+    t(VAL.all ? "val.summary_all" : "val.summary_edits", {
+      n: VAL.list.length,
+    }),
   );
   const by = [[], [], []];
   VAL.list.forEach((it) => by[ikind(it)].push(it));
-  ["likely problems", "worth a look", "minor"].forEach((h, i) => {
+  ["val.group_likely", "val.group_look", "val.group_minor"].forEach((h, i) => {
     if (!by[i].length) return;
     d.append(
       el("div", {
         className: "head",
-        textContent: h + " (" + by[i].length + ")",
+        textContent: t(h) + " (" + by[i].length + ")",
       }),
     );
     by[i].slice(0, 100).forEach((it) =>
@@ -483,9 +484,11 @@ function rvl() {
 function rvalid(d) {
   d.append(
     el("br"),
-    el("b", { textContent: "validator " }),
+    el("b", { textContent: t("val.validator") + " " }),
     el("button", {
-      textContent: VAL.list.length ? VAL.list.length + " issue(s)" : "open",
+      textContent: VAL.list.length
+        ? t("val.badge", { n: VAL.list.length })
+        : t("val.open"),
       onclick: () => openPane("vl"),
     }),
   );

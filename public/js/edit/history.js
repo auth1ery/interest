@@ -45,19 +45,19 @@ function rhist(d, o, kind) {
   if (!o) return;
   const box = el("div", { className: "hist" });
   if (o.id < 0) {
-    box.append("new, not uploaded yet");
+    box.append(t("hist.new"));
     d.append(box);
     return;
   }
   if (!o.ts && !o.u && !o.cg) {
     // object came from a draft saved before this existed
-    box.append("last edit info loads with the object, reload to see it");
+    box.append(t("hist.reload"));
     d.append(box);
     return;
   }
-  box.append("last edited by ");
+  box.append(t("hist.last_edited_by") + " ");
   if (o.u) box.append(link(osmUrl("/user/" + encodeURIComponent(o.u)), o.u));
-  else box.append(el("i", { textContent: "a hidden user" }));
+  else box.append(el("i", { textContent: t("hist.hidden_user") }));
   if (o.ts)
     box.append(
       ", ",
@@ -65,17 +65,15 @@ function rhist(d, o, kind) {
     );
   if (o.cg)
     box.append(
-      ", in ",
-      link(osmUrl("/changeset/" + o.cg), "changeset " + o.cg),
+      ", " + t("hist.in") + " ",
+      link(osmUrl("/changeset/" + o.cg), t("hist.changeset", { id: o.cg })),
     );
   box.append(
-    " (v" + o.v + ") ",
-    link(osmUrl("/" + kind + "/" + o.id + "/history"), "all versions"),
+    " (" + t("sidebar.version", { v: o.v }) + ") ",
+    link(osmUrl("/" + kind + "/" + o.id + "/history"), t("hist.all_versions")),
   );
   if (o.st == 1)
-    box.append(
-      el("small", { textContent: "you changed it, not uploaded yet" }),
-    );
+    box.append(el("small", { textContent: t("hist.changed") }));
   d.append(box);
 }
 
@@ -84,6 +82,9 @@ function histLine(o) {
   if (!o || o.id < 0 || (!o.u && !o.ts)) return "";
   return el("small", {
     textContent:
-      " last edit: " + (o.u || "hidden user") + (o.ts ? ", " + ago(o.ts) : ""),
+      " " +
+      (o.ts
+        ? t("hist.line", { user: o.u || t("hist.hidden_user_short"), when: ago(o.ts) })
+        : t("hist.line_user", { user: o.u || t("hist.hidden_user_short") })),
   });
 }

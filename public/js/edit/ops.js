@@ -26,14 +26,12 @@ const xfIds = () =>
 
 async function xform(mode) {
   if (xfIds().size < 2) {
-    msg("select a way or several objects");
+    msg(t("ops.select_many"));
     return;
   }
   if (!need()) return;
   const k = await askNum(
-    mode == "rot"
-      ? "rotate degrees, positive is clockwise"
-      : "scale percent, 100 is unchanged",
+    t(mode == "rot" ? "ops.rotate_prompt" : "ops.scale_prompt"),
     mode,
     mode == "rot" ? 15 : 110,
   );
@@ -74,7 +72,7 @@ async function xform(mode) {
 
 function reflect(mode) {
   if (xfIds().size < 2) {
-    msg("select a way or several objects");
+    msg(t("ops.select_many"));
     return;
   }
   if (!need()) return;
@@ -123,14 +121,10 @@ async function offsetWay() {
   if (!w || sel.t != "w" || !need()) return;
   const ns = w.n.map((i) => nodes.get(i));
   if (ns.some((n) => !n)) {
-    msg("load the whole way first");
+    msg(t("ops.load_way"));
     return;
   }
-  const m = await askNum(
-    "offset meters, negative for the other side",
-    "offset",
-    5,
-  );
+  const m = await askNum(t("ops.offset_prompt"), "offset", 5);
   if (m === null || !m) return;
   const closed = w.n[0] == w.n[w.n.length - 1],
     pts = (closed ? ns.slice(0, -1) : ns).map((n) => [n.x, n.y]),
@@ -210,7 +204,7 @@ function copyGeom() {
   }
   const ns = [...ids].map((i) => nodes.get(i)).filter((n) => n && n.st != 3);
   if (!ns.length) {
-    msg("nothing to copy");
+    msg(t("ops.nothing_copy"));
     return;
   }
   const idx = new Map(ns.map((n, i) => [n.id, i]));
@@ -240,13 +234,16 @@ function copyGeom() {
       })),
   };
   msg(
-    "copied " + gclip.nodes.length + " nodes, " + gclip.ways.length + " ways",
+    t("ops.copied_geom", {
+      nodes: gclip.nodes.length,
+      ways: gclip.ways.length,
+    }),
   );
 }
 
 function pasteGeom() {
   if (!gclip) {
-    msg("copy geometry first");
+    msg(t("ops.copy_first"));
     return;
   }
   if (!need()) return;
@@ -280,55 +277,57 @@ function ops() {
   if (!o || sel.t == "o") return r;
   const rv =
     o.st && revertWhy(sel.t, o.id).ok
-      ? [["revert changes", () => revert(sel.t, o.id)]]
+      ? [[t("ops.revert"), () => revert(sel.t, o.id)]]
       : [];
   if (sel.t == "r") {
-    r.push(["zoom to", zoomSel], ["copy tags", copyTags]);
+    r.push([t("ops.zoom_to"), zoomSel], [t("action.copy_tags"), copyTags]);
     if (clip)
       r.push(
-        ["paste tags", pasteTags],
-        ["paste missing tags", () => pasteTags(1)],
+        [t("action.paste_tags"), pasteTags],
+        [t("ops.paste_missing"), () => pasteTags(1)],
       );
-    r.push(...rv, ["delete relation", del]);
+    r.push(...rv, [t("ops.delete_relation"), del]);
     return r;
   }
   if (sel.t == "n") {
     const ws = inWaysList(o.id);
-    if (endWay(o)) r.push(["continue line", cont]);
+    if (endWay(o)) r.push([t("action.continue"), cont]);
     if (
       ws.some((w) => {
         const i = w.n.indexOf(o.id);
         return i > 0 && i < w.n.length - 1 && w.n[0] != w.n[w.n.length - 1];
       })
     )
-      r.push(["split", split]);
-    if (ws.length > 1) r.push(["disconnect", disconnect]);
-    if (ws.length && has(o.t)) r.push(["extract", extract]);
+      r.push([t("ops.split"), split]);
+    if (ws.length > 1) r.push([t("action.disconnect"), disconnect]);
+    if (ws.length && has(o.t)) r.push([t("action.extract"), extract]);
   } else {
     const closed = o.n[0] == o.n[o.n.length - 1];
-    r.push(["reverse", reverse]);
-    if (joinCand(o)) r.push(["join", join]);
-    if (!closed && o.n.length > 2) r.push(["straighten", straighten]);
-    if (closed && new Set(o.n).size >= 3) r.push(["circularize", circularize]);
-    if (closed && new Set(o.n).size >= 4) r.push(["square", square]);
+    r.push([t("ops.reverse"), reverse]);
+    if (joinCand(o)) r.push([t("action.join"), join]);
+    if (!closed && o.n.length > 2)
+      r.push([t("action.straighten"), straighten]);
+    if (closed && new Set(o.n).size >= 3)
+      r.push([t("action.circularize"), circularize]);
+    if (closed && new Set(o.n).size >= 4) r.push([t("action.square"), square]);
     r.push(
-      ["align in line", () => alignLine(new Set(o.n))],
-      ["rotate", () => xform("rot")],
-      ["scale", () => xform("scale")],
-      ["flip along long axis", () => reflect("long")],
-      ["flip along short axis", () => reflect("short")],
-      ["offset", offsetWay],
+      [t("ops.align"), () => alignLine(new Set(o.n))],
+      [t("action.rotate"), () => xform("rot")],
+      [t("ops.scale"), () => xform("scale")],
+      [t("ops.flip_long"), () => reflect("long")],
+      [t("ops.flip_short"), () => reflect("short")],
+      [t("ops.offset"), offsetWay],
     );
   }
-  r.push(["move", startMove], ["copy tags", copyTags]);
+  r.push([t("action.move"), startMove], [t("action.copy_tags"), copyTags]);
   if (clip)
     r.push(
-      ["paste tags", pasteTags],
-      ["paste missing tags", () => pasteTags(1)],
+      [t("action.paste_tags"), pasteTags],
+      [t("ops.paste_missing"), () => pasteTags(1)],
     );
-  r.push(["copy geometry", copyGeom]);
-  if (gclip) r.push(["paste geometry here", pasteGeom]);
-  r.push(...rv, ["delete", del]);
+  r.push([t("palette.copy_geom"), copyGeom]);
+  if (gclip) r.push([t("ops.paste_geom_here"), pasteGeom]);
+  r.push(...rv, [t("app.delete"), del]);
   return r;
 }
 
@@ -336,7 +335,7 @@ function alignLine(ids) {
   if (!need()) return;
   const ns = [...ids].map((i) => nodes.get(i)).filter((n) => n && n.st != 3);
   if (ns.length < 3) {
-    msg("select 3+ nodes or a way");
+    msg(t("ops.align_need"));
     return;
   }
   let pa = null,
@@ -372,7 +371,7 @@ function extract() {
   const n = selo();
   if (!n || sel.t != "n" || !need()) return;
   if (!has(n.t) || !inWaysList(n.id).length) {
-    msg("select a tagged node that is part of a way");
+    msg(t("ops.extract_need"));
     return;
   }
   const dx = 2 / (40075016 * Math.cos((n.lat * Math.PI) / 180)),
@@ -408,7 +407,7 @@ function copyTags() {
   const o = selo();
   if (!o || sel.t == "o") return;
   clip = Object.assign({}, o.t);
-  msg("copied " + Object.keys(clip).length + " tags");
+  msg(t("ops.copied_tags", { n: Object.keys(clip).length }));
   rab();
 }
 
@@ -458,7 +457,7 @@ function split() {
     return i > 0 && i < w.n.length - 1 && w.n[0] != w.n[w.n.length - 1];
   });
   if (!ws.length) {
-    msg("split needs a middle node of an open way");
+    msg(t("ops.split_need"));
     return;
   }
   let skip = 0;
@@ -484,7 +483,7 @@ function split() {
   }
   BV++;
   changed();
-  if (skip) msg("skipped " + skip + " way(s) that are in relations");
+  if (skip) msg(t("ops.split_skipped", { n: skip }));
 }
 
 function disconnect() {
@@ -492,7 +491,7 @@ function disconnect() {
   if (!n || sel.t != "n" || !need()) return;
   const ws = inWaysList(n.id);
   if (ws.length < 2) {
-    msg("node is not shared by multiple ways");
+    msg(t("ops.disconnect_need"));
     return;
   }
   const dx = 2 / (40075016 * Math.cos((n.lat * Math.PI) / 180));
@@ -514,14 +513,14 @@ function cont() {
   if (!n || sel.t != "n" || !need()) return;
   const e = endWay(n);
   if (!e) {
-    msg("select the end node of an open way");
+    msg(t("ops.continue_need"));
     return;
   }
   setTool("way");
   draft = [{ n: n.id, x: n.x, y: n.y }];
   draft.cont = e;
   draw();
-  msg("continue the line, enter finishes");
+  msg(t("ops.continue_hint"));
 }
 
 function straighten() {
@@ -529,11 +528,11 @@ function straighten() {
   if (!w || sel.t != "w" || !need()) return;
   const ids = w.n;
   if (ids[0] == ids[ids.length - 1] || ids.length < 3) {
-    msg("needs an open way with 3+ nodes");
+    msg(t("ops.open_3"));
     return;
   }
   if (ids.some((i) => !nodes.get(i))) {
-    msg("load the whole way first");
+    msg(t("ops.load_way"));
     return;
   }
   const a = nodes.get(ids[0]),
@@ -542,7 +541,7 @@ function straighten() {
     dy = b.y - a.y,
     l = dx * dx + dy * dy;
   if (!l) {
-    msg("endpoints coincide");
+    msg(t("ops.endpoints"));
     return;
   }
   const use = new Map();
@@ -579,13 +578,13 @@ function circularize() {
   // an open way would silently lose its last node (it is cut off below), and
   // less than three corners cannot describe a circle at all
   if (w.n.length < 4 || w.n[0] != w.n[w.n.length - 1]) {
-    msg("needs a closed way with 3+ nodes");
+    msg(t("ops.closed_3"));
     return;
   }
   const ns = w.n.slice(0, -1).map((i) => nodes.get(i)),
     N = ns.length;
   if (ns.some((n) => !n)) {
-    msg("load the whole way first");
+    msg(t("ops.load_way"));
     return;
   }
   let cx = 0,
@@ -637,18 +636,18 @@ function square() {
   // squaring an open way would treat its two ends as neighbours and leave the
   // last node behind, so require a closed ring like the menu does
   if (w.n.length < 5 || w.n[0] != w.n[w.n.length - 1]) {
-    msg("needs a closed way with 4+ nodes");
+    msg(t("ops.closed_4"));
     return;
   }
   const ids = w.n.slice(0, -1),
     ns = ids.map((i) => nodes.get(i)),
     N = ns.length;
   if (ns.some((n) => !n)) {
-    msg("load the whole way first");
+    msg(t("ops.load_way"));
     return;
   }
   if (N < 4) {
-    msg("needs 4+ nodes");
+    msg(t("ops.nodes_4"));
     return;
   }
   const lo = Math.cos((77 * Math.PI) / 180),
@@ -666,13 +665,13 @@ function square() {
     });
   let Q = ns.map((n) => [n.x, n.y]);
   const c0 = calc(Q);
-  if (c0.some((t) => t.ad >= lo && t.ad < hi)) {
-    msg("corners are not close to square");
+  if (c0.some((c) => c.ad >= lo && c.ad < hi)) {
+    msg(t("ops.not_square"));
     return;
   }
-  const st = c0.map((t) => t.ad >= hi);
+  const st = c0.map((c) => c.ad >= hi);
   if (st.every(Boolean)) {
-    msg("nothing to square");
+    msg(t("ops.nothing_square"));
     return;
   }
   for (let it = 0; it < 1000; it++) {
@@ -815,8 +814,11 @@ function warea(w) {
 
 function meas(o) {
   if (o.n.length > 3 && o.n[0] == o.n[o.n.length - 1])
-    return "area " + fa(warea(o)) + ", perimeter " + fm(wlen(o));
-  return "length " + fm(wlen(o));
+    return t("ops.meas_area", {
+      area: fa(warea(o)),
+      perimeter: fm(wlen(o)),
+    });
+  return t("ops.meas_length", { length: fm(wlen(o)) });
 }
 
 function joinCand(w) {
@@ -850,7 +852,7 @@ function join() {
   if (!w || sel.t != "w" || !need()) return;
   const c2 = joinCand(w);
   if (!c2) {
-    msg("nothing to join at the ends of this way");
+    msg(t("ops.join_none"));
     return;
   }
   const o = c2.o,

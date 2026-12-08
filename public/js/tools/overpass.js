@@ -24,12 +24,12 @@ const OV = {
 };
 
 const OVP = [
-  ["cafes", "nwr[amenity=cafe]({{bbox}});\nout geom;"],
-  ["roads without name", "way[highway][!name]({{bbox}});\nout geom;"],
-  ["bus stops", "nwr[highway=bus_stop]({{bbox}});\nout geom;"],
-  ["fixme tags", 'nwr[~"^(fixme|FIXME)$"~"."]({{bbox}});\nout geom;'],
+  ["overpass.cafes", "nwr[amenity=cafe]({{bbox}});\nout geom;"],
+  ["overpass.roads_no_name", "way[highway][!name]({{bbox}});\nout geom;"],
+  ["overpass.bus_stops", "nwr[highway=bus_stop]({{bbox}});\nout geom;"],
+  ["overpass.fixme", 'nwr[~"^(fixme|FIXME)$"~"."]({{bbox}});\nout geom;'],
   [
-    "buildings without levels",
+    "overpass.buildings_no_levels",
     'way[building][!"building:levels"]({{bbox}});\nout geom;',
   ],
 ];
@@ -90,7 +90,7 @@ async function ovRun(q) {
   q = q.trim();
   if (!q) return;
   if (V.z < 13) {
-    msg("zoom in first, area too large");
+    msg(t("overpass.zoom"));
     return;
   }
   try {
@@ -98,7 +98,7 @@ async function ovRun(q) {
   } catch (e) {}
   if (!/\[out:/.test(q)) q = "[out:json][timeout:25];" + q;
   else if (!/\[out:json\]/.test(q)) {
-    msg("overpass output must be json");
+    msg(t("overpass.output_json"));
     return;
   }
   q = q.replace(/\{\{bbox\}\}/g, ovBbox());
@@ -106,7 +106,7 @@ async function ovRun(q) {
     ac = new AbortController(),
     t = setTimeout(() => ac.abort(), 35000);
   OV.busy = 1;
-  s.textContent = "running...";
+  s.textContent = t("overpass.running");
   try {
     const r = await fetch(OV.url, {
       method: "POST",
@@ -117,29 +117,29 @@ async function ovRun(q) {
     if (!r.ok)
       throw new Error(
         r.status == 429
-          ? "rate limited, wait a bit"
+          ? t("overpass.rate")
           : r.status == 504
-            ? "server busy or query too heavy"
-            : "http " + r.status,
+            ? t("overpass.busy")
+            : t("overpass.http", { status: r.status }),
       );
     const j = await r.json();
     if (j.remark && /error/i.test(j.remark)) throw new Error(j.remark);
     const els = j.elements || [];
     if (els.length > 20000)
-      throw new Error(
-        "too many results (" + els.length + "), narrow the query",
-      );
-    s.textContent = els.length + " elements";
+      throw new Error(t("overpass.toomany", { n: els.length }));
+    s.textContent = t("overpass.elements", { n: els.length });
     const out = ovLayer(els);
     if (!out.lines.length && !out.pts.length) {
-      msg("no results, ways need out geom");
+      msg(t("overpass.no_results"));
       return;
     }
-    addLines(out, "overpass " + els.length, true);
+    addLines(out, t("overpass.name", { n: els.length }), true);
   } catch (e) {
     s.textContent = "";
     msg(
-      "overpass failed: " + (e.name == "AbortError" ? "timed out" : e.message),
+      t("overpass.failed", {
+        msg: e.name == "AbortError" ? t("api.timed_out") : e.message,
+      }),
     );
   } finally {
     clearTimeout(t);
@@ -168,8 +168,8 @@ function ovInit() {
           sel.value = "";
         },
       },
-      el("option", { value: "", textContent: "presets" }),
-      ...OVP.map((p, i) => el("option", { value: i, textContent: p[0] })),
+      el("option", { value: "", textContent: t("overpass.presets") }),
+      ...OVP.map((p, i) => el("option", { value: i, textContent: t(p[0]) })),
     );
   ta.onkeydown = (e) => {
     if (e.key == "Enter" && (e.ctrlKey || e.metaKey)) {
@@ -185,15 +185,12 @@ function ovInit() {
     ta,
     el("br"),
     el("button", {
-      textContent: "run in view",
+      textContent: t("overpass.run"),
       onclick: () => ovRun(ta.value),
     }),
     el("div", { id: "ovs" }),
-    el("small", {
-      textContent:
-        "use {{bbox}} and out geom. results appear in the data pane gpx list. ctrl+enter runs",
-    }),
+    el("small", { textContent: t("overpass.hint") }),
   );
 }
 
-ovInit();
+i18nWhenReady(ovInit);

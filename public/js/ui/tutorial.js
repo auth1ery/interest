@@ -90,31 +90,31 @@ const tutDoneSave = () => {
 const TUTCH = [
   {
     id: "welcome",
-    n: "welcome",
+    n: "tut.ch_welcome",
     s: [
       {
         id: "hello",
         t: {
-          d: "interest is an editor for the real map of the world. this walkthrough opens bishop city park, in bishop, california: real streets, trees and buildings, opened for practice.",
+          d: "tut.welcome_hello",
         },
         target: { id: "mw" },
         manual: 1,
-        hint: "press next when you are ready to see how this works.",
+        hint: "tut.hint_press_next",
       },
       {
         id: "layout",
         t: {
-          d: "the layout: tools along the top, the map in the middle, the sidebar on the left for whatever you select, the footer for position and zoom.",
-          m: "the layout: the menu bar on top, the map in the middle, the sheet and the bar under the map for whatever you select, the status line for position and zoom.",
+          d: "tut.welcome_layout",
+          m: "tut.welcome_layout_m",
         },
         target: { id: "sb" },
         manual: 1,
-        hint: "the card never covers the thing it points at.",
+        hint: "tut.hint_card_never_covers",
       },
       {
         id: "escape",
         t: {
-          d: "use back, skip, chapters and quit on this card at any time. finished chapters are remembered, and quitting puts every object back where openstreetmap has it.",
+          d: "tut.welcome_escape",
         },
         manual: 1,
       },
@@ -122,46 +122,46 @@ const TUTCH = [
   },
   {
     id: "navigation",
-    n: "navigation",
+    n: "tut.ch_navigation",
     s: [
       {
         id: "pan",
         t: {
-          d: "drag the map to pan around bishop city park.",
-          m: "drag the map with one finger to pan around bishop city park.",
+          d: "tut.navigation_pan",
+          m: "tut.navigation_pan_m",
         },
         target: { id: "mw" },
         enter: () => ({ x: V.x, y: V.y }),
         done: (m) => Math.hypot((V.x - m.x) * SC(), (V.y - m.y) * SC()) > 30,
-        hint: "drag anywhere on the map. the card stays out of the way.",
+        hint: "tut.hint_drag_anywhere",
       },
       {
         id: "in",
         t: {
-          d: "zoom in with the + button on the map, or the scroll wheel.",
-          m: "zoom in with the + button on the right of the map.",
+          d: "tut.navigation_in",
+          m: "tut.navigation_in_m",
         },
         target: { sel: "[data-a=zi]" },
         enter: () => ({ z: V.z }),
         done: (m) => V.z > m.z + 0.4,
-        hint: "the + and - buttons sit above the layers button.",
+        hint: "tut.hint_zoom_buttons",
       },
       {
         id: "out",
         t: {
-          d: "zoom out with the - button.",
-          m: "zoom out with the - button.",
+          d: "tut.navigation_out",
+          m: "tut.navigation_out_m",
         },
         target: { sel: "[data-a=zo]" },
         enter: () => ({ z: V.z }),
         done: (m) => V.z < m.z - 0.4,
-        hint: "one notch out is enough. scroll the other way if you have a wheel.",
+        hint: "tut.hint_one_notch",
       },
       {
         id: "select",
         t: {
-          d: "the map comes back over the park. click park avenue, the street along the north side, to select it.",
-          m: "the map comes back over the park. tap park avenue, the street along the north side. the bar under the map shows what you got.",
+          d: "tut.navigation_select",
+          m: "tut.navigation_select_m",
         },
         target: { mp: "road" },
         enter: () => {
@@ -172,72 +172,72 @@ const TUTCH = [
           return {};
         },
         done: () => tutSel("w", TUTID.road),
-        hint: "click on the street line itself, not the empty space beside it.",
+        hint: "tut.hint_click_street_on",
       },
       {
         id: "read",
         only: "d",
         t: {
-          d: "the sidebar shows park avenue's name, its highway tag, and the old tiger tags from an import. close it with the close button or escape.",
-          m: "the bar under the map shows its name and tags. tap the map away from the street to deselect it.",
+          d: "tut.navigation_read",
+          m: "tut.navigation_read_m",
         },
         target: { id: "sb" },
         targetM: { id: "ab" },
         done: () => !sel,
-        hint: "the changed panel lists what is different from openstreetmap.",
+        hint: "tut.hint_changed_panel",
       },
       {
         id: "tags",
         only: "m",
         t: {
-          m: "tap tags in the bar under the map to open the sheet.",
+          m: "tut.navigation_tags_m",
         },
         target: { id: "abt" },
         done: () => !!sheetOn,
-        hint: "the bar under the map shows tags, copy, delete and more.",
+        hint: "tut.hint_bar_tags",
       },
       {
         id: "close",
         only: "m",
         t: {
-          m: "read the name, the tags and the last edit, then close the sheet with done.",
+          m: "tut.navigation_close_m",
         },
         target: { id: "sb" },
         done: () => !sheetOn,
-        hint: "the sheet never covers the crosshair.",
+        hint: "tut.hint_sheet_crosshair",
       },
     ],
   },
   {
     id: "points",
-    n: "a tree",
+    n: "tut.ch_points",
     s: [
       {
         id: "select",
         t: {
-          d: "with the select tool, click the tree in the park.",
-          m: "with the select tool, tap the tree in the park. the bar under the map shows it.",
+          d: "tut.points_select",
+          m: "tut.points_select_m",
         },
         target: { mp: "tree" },
         done: () => tutSel("n", TUTID.tree),
-        hint: "click the dot of the tree, not the lawn around it.",
+        hint: "tut.hint_click_dot",
       },
       {
         id: "read",
         t: {
-          d: "the sidebar says natural tree. a point like this carries its tags, plus a nature preset.",
-          m: "tap tags in the bar under the map: the sheet says natural tree.",
+          d: "tut.points_read",
+          m: "tut.points_read_m",
         },
         target: { id: "sb" },
         targetM: { id: "abt" },
         manual: 1,
-        hint: "tags in the bar under the map open the sheet.",
+        hint: "tut.hint_tags_sheet",
       },
       {
         id: "move",
         t: {
-          d: "scroll to the bottom of the sidebar and press move, then drag the tree a few metres across the lawn.",
-          m: "scroll to the bottom of the sheet and press move, then drag the tree a few metres.",
+          d: "tut.points_move",
+          m: "tut.points_move_m",
         },
         target: { id: "sb" },
         enter: () => {
@@ -246,153 +246,153 @@ const TUTCH = [
           return {};
         },
         done: () => tutMoved([TUTID.tree], tutMoveAt),
-        hint: "move sits with the other actions at the bottom of the sidebar.",
+        hint: "tut.hint_move_bottom",
       },
       {
         id: "undo",
         t: {
-          d: "undo with ctrl+z or the undo button. the tree returns to where openstreetmap has it.",
-          m: "tap undo in the bar under the map. the tree returns.",
+          d: "tut.points_undo",
+          m: "tut.points_undo_m",
         },
         target: { sel: "[data-a=undo]" },
         done: () => tutRestored([TUTID.tree], tutMoveAt),
-        hint: "every edit here can be undone and redone.",
+        hint: "tut.hint_undo_redo",
       },
     ],
   },
   {
     id: "lines",
-    n: "park avenue",
+    n: "tut.ch_lines",
     s: [
       {
         id: "select",
         t: {
-          d: "click park avenue to select it again.",
-          m: "tap park avenue to select it again.",
+          d: "tut.lines_select",
+          m: "tut.lines_select_m",
         },
         target: { mp: "road" },
         done: () => tutSel("w", TUTID.road),
-        hint: "click the street line itself, not the empty space beside it.",
+        hint: "tut.hint_click_street",
       },
       {
         id: "delete",
         t: {
-          d: "press delete or backspace. the street goes from the map.",
-          m: "tap delete in the bar under the map. the street goes.",
+          d: "tut.lines_delete",
+          m: "tut.lines_delete_m",
         },
         target: { id: "mw" },
         targetM: { id: "ab" },
         enter: () => ({ k: tutGoneW() }),
         done: (m) => tutGoneW() > m.k,
-        hint: "the whole street goes in one edit.",
+        hint: "tut.hint_whole_street",
       },
       {
         id: "undo",
         t: {
-          d: "undo with ctrl+z or the undo button. park avenue comes back exactly as openstreetmap has it.",
-          m: "tap undo in the bar under the map. park avenue comes back.",
+          d: "tut.lines_undo",
+          m: "tut.lines_undo_m",
         },
         target: { sel: "[data-a=undo]" },
         enter: () => ({ k: tutGoneW() }),
         done: (m) => tutGoneW() < m.k,
-        hint: "every edit here can be undone and redone.",
+        hint: "tut.hint_undo_redo",
       },
     ],
   },
   {
     id: "areas",
-    n: "the skate park",
+    n: "tut.ch_areas",
     s: [
       {
         id: "select",
         t: {
-          d: "click the fence line around the bishop skate park. an area is one closed line, so the whole park selects.",
-          m: "tap the fence line around the bishop skate park. an area is one closed line.",
+          d: "tut.areas_select",
+          m: "tut.areas_select_m",
         },
         target: { mp: "area" },
         done: () => tutSel("w", TUTID.area),
-        hint: "click the fence itself, not the ramps inside it.",
+        hint: "tut.hint_click_fence",
       },
       {
         id: "delete",
         t: {
-          d: "press delete or backspace. the whole fence goes from the map.",
-          m: "tap delete in the bar under the map. the whole fence goes.",
+          d: "tut.areas_delete",
+          m: "tut.areas_delete_m",
         },
         target: { id: "mw" },
         targetM: { id: "ab" },
         enter: () => ({ k: tutGoneW() }),
         done: (m) => tutGoneW() > m.k,
-        hint: "an area cannot lose half of itself: it is one closed line.",
+        hint: "tut.hint_area_closed",
       },
       {
         id: "undo",
         t: {
-          d: "undo with ctrl+z or the undo button. the skate park comes back.",
-          m: "tap undo in the bar under the map. the skate park comes back.",
+          d: "tut.areas_undo",
+          m: "tut.areas_undo_m",
         },
         target: { sel: "[data-a=undo]" },
         enter: () => ({ k: tutGoneW() }),
         done: (m) => tutGoneW() < m.k,
-        hint: "every edit here can be undone and redone.",
+        hint: "tut.hint_undo_redo",
       },
     ],
   },
   {
     id: "footpath",
-    n: "a new footpath",
+    n: "tut.ch_footpath",
     s: [
       {
         id: "tool",
         only: "d",
         t: {
-          d: "press 2 or the line button in the top toolbar. we will draw a new footpath across the lawn.",
+          d: "tut.footpath_tool",
         },
         target: { sel: '[data-a="mode:way"]' },
         done: () => tool == "way",
-        hint: "the line button sits next to point 1 in the top toolbar.",
+        hint: "tut.hint_line_button",
       },
       {
         id: "draw",
         only: "d",
         t: {
-          d: "click once on the open lawn, then a few metres away, and press enter. the new line is selected.",
+          d: "tut.footpath_draw",
         },
         target: { id: "mw" },
         done: () => {
           const o = selo();
           return !!(o && sel && sel.t == "w" && o.st == 2);
         },
-        hint: "click two different spots on the grass, away from paths and fences.",
+        hint: "tut.hint_two_spots",
       },
       {
         id: "preset",
         only: "d",
         t: {
-          d: "the sidebar opened the preset picker for the new line. type footway in the search box or scroll to it, then click footway.",
+          d: "tut.footpath_preset",
         },
         target: { id: "sb" },
         done: () => {
           const o = selo();
           return !!(o && o.st == 2 && has(o.t));
         },
-        hint: "presets fill in the tags for you. an untagged line is not a real path yet.",
+        hint: "tut.hint_presets_fill",
       },
       {
         id: "select",
         only: "d",
         t: {
-          d: "press escape or click the line button again to leave the drawing tool. the new line stays selected.",
+          d: "tut.footpath_select",
         },
         target: { sel: '[data-a="mode:way"]' },
         done: () => tool == "sel",
-        hint: "escape leaves any drawing tool without dropping the selection.",
+        hint: "tut.hint_escape_tool",
       },
       {
         id: "undo",
         only: "d",
         t: {
-          d: "undo twice with ctrl+z or the undo button: the tags first, then the new line itself. the lawn is empty again.",
+          d: "tut.footpath_undo",
         },
         target: { sel: "[data-a=undo]" },
         enter: () => {
@@ -404,29 +404,29 @@ const TUTCH = [
           return { id };
         },
         done: (m) => !m.id || !ways.get(m.id),
-        hint: "two undos. the first takes the tags, the second takes the line.",
+        hint: "tut.hint_two_undos",
       },
     ],
   },
   {
     id: "buildings",
-    n: "the pool",
+    n: "tut.ch_buildings",
     s: [
       {
         id: "select",
         t: {
-          d: "click the edge of the bishop city pool building in the park.",
-          m: "tap the edge of the bishop city pool building in the park.",
+          d: "tut.buildings_select",
+          m: "tut.buildings_select_m",
         },
         target: { mp: "building" },
         done: () => tutSel("w", TUTID.building),
-        hint: "click the wall of the building, not the pool beside it.",
+        hint: "tut.hint_click_wall",
       },
       {
         id: "move",
         t: {
-          d: "scroll to the bottom of the sidebar and press move, then drag the pool building a few metres.",
-          m: "tap more in the bar under the map, then move, then drag the building.",
+          d: "tut.buildings_move",
+          m: "tut.buildings_move_m",
         },
         target: { id: "sb" },
         targetM: { id: "ab" },
@@ -444,48 +444,48 @@ const TUTCH = [
           const w = ways.get(TUTID.building);
           return !!(w && tutMoved(w.n, tutMoveAt));
         },
-        hint: "the outline and its tags move together.",
+        hint: "tut.hint_outline_moves",
       },
       {
         id: "undo",
         t: {
-          d: "undo with ctrl+z or the undo button. the building returns to its exact outline.",
-          m: "tap undo in the bar under the map. the building returns.",
+          d: "tut.buildings_undo",
+          m: "tut.buildings_undo_m",
         },
         target: { sel: "[data-a=undo]" },
         done: () => {
           const w = ways.get(TUTID.building);
           return !!(w && tutRestored(w.n, tutMoveAt));
         },
-        hint: "every edit here can be undone and redone.",
+        hint: "tut.hint_undo_redo",
       },
     ],
   },
   {
     id: "finish",
-    n: "finish",
+    n: "tut.ch_finish",
     s: [
       {
         id: "save",
         t: {
-          d: "on the real map, save writes a draft in this browser, and upload sends one changeset to openstreetmap. you write a comment, optionally a source, and review the diff first. this walkthrough does not upload, and quitting undoes every change you made here.",
+          d: "tut.finish_save",
         },
         target: { sel: "[data-a=save]" },
         manual: 1,
-        hint: "open it on the real map one day, not during the tutorial.",
+        hint: "tut.hint_open_real_map",
       },
       {
         id: "palette",
         t: {
-          d: "the command palette, ctrl+k, has every action. help, h, explains the keys and gestures. there is a tutorial link there too.",
-          m: "menu has commands, which is the palette. help explains the rest.",
+          d: "tut.finish_palette",
+          m: "tut.finish_palette_m",
         },
         manual: 1,
       },
       {
         id: "etiquette",
         t: {
-          d: "real mapping etiquette: add what is missing, not what is already mapped. every object you met here came from openstreetmap, in bishop, california. look at existing tags before changing them, keep names and numbers as they are signed, and never copy from google or other copyrighted maps.",
+          d: "tut.finish_etiquette",
         },
         manual: 1,
       },
@@ -524,20 +524,24 @@ function tutRender() {
   const ch = TUTCH[TUT.ch],
     st = ch.s[TUT.i],
     last = TUT.ch == TUTCH.length - 1 && TUT.i == ch.s.length - 1;
-  $("tuth").textContent = ch.n + ", step " + (TUT.i + 1) + " of " + ch.s.length;
-  $("tuttxt").textContent = MOB() && st.t.m ? st.t.m : st.t.d;
+  $("tuth").textContent = t("tut.step", {
+    name: t(ch.n),
+    n: TUT.i + 1,
+    total: ch.s.length,
+  });
+  $("tuttxt").textContent = MOB() && st.t.m ? t(st.t.m) : t(st.t.d);
   const b = $("tutb"),
     btn = (t, f, off) =>
       el("button", { textContent: t, disabled: !!off, onclick: f });
   b.textContent = "";
   b.append(
-    btn("back", tutBack, TUT.ch == 0 && TUT.i == 0),
-    btn("skip", tutSkip),
-    btn("chapters", tutChart),
-    btn("quit", tutQuit),
+    btn(t("app.back"), tutBack, TUT.ch == 0 && TUT.i == 0),
+    btn(t("tut.skip"), tutSkip),
+    btn(t("tut.chapters"), tutChart),
+    btn(t("tut.quit"), tutQuit),
   );
   if (st.manual || last) {
-    const n = btn(last ? "finish" : "next", () => tutNext());
+    const n = btn(last ? t("app.finish") : t("app.next"), () => tutNext());
     n.className = "tutnext";
     b.append(n);
   }
@@ -702,14 +706,14 @@ function tutBack() {
 function tutChart() {
   const d = TUT.menu;
   d.textContent = "";
-  d.append(el("b", { textContent: "chapters" }));
+  d.append(el("b", { textContent: t("tut.chapters") }));
   TUTCH.forEach((ch, i) =>
     d.append(
       el(
         "div",
         null,
         el("button", {
-          textContent: (TUT.done.has(ch.id) ? "* " : "") + ch.n,
+          textContent: (TUT.done.has(ch.id) ? "* " : "") + t(ch.n),
           onclick: () => {
             d.hidden = true;
             tutShow(i, 0);
@@ -738,7 +742,7 @@ function tutPoll() {
   if (!TUT.hintT && Date.now() - TUT.at > TUTDONE) {
     TUT.hintT = 1;
     const h = $("tuthint");
-    h.textContent = st.hint || "";
+    h.textContent = st.hint ? t(st.hint) : "";
     h.hidden = !st.hint;
   }
 }
@@ -780,36 +784,36 @@ function tutInstall() {
   g.setItem = Storage.prototype.setItem;
   g.removeItem = Storage.prototype.removeItem;
 
-  const off = (s) => () => msg(s + " is off in the tutorial");
+  const off = (s) => () => msg(t(s));
   refresh = () => {};
   doRefresh = () => {};
   merge = () => {};
   saveDraft = () => {};
   saveDraftNow = () => {};
   hashSync = () => {};
-  reset = off("reloading");
-  upload = off("uploading");
-  loadNotes = off("notes");
-  postNote = off("notes");
-  nact = off("notes");
-  locate = off("gps");
-  mlLoad = off("mail");
-  mlStart = off("mail");
-  mlReply = off("mail");
-  ovRun = off("overpass");
-  svLoad = off("street imagery");
-  svHere = off("street imagery");
-  svStep = off("street imagery");
-  loadTrace = off("gps traces");
-  goObj = off("loading objects");
-  fetchBase = off("loading originals");
-  setSrc = off("changing imagery");
-  eliLoad = off("the imagery catalogue");
-  dsRunUI = off("scripts");
+  reset = off("tut.off_reload");
+  upload = off("tut.off_upload");
+  loadNotes = off("tut.off_notes");
+  postNote = off("tut.off_notes");
+  nact = off("tut.off_notes");
+  locate = off("tut.off_gps");
+  mlLoad = off("tut.off_mail");
+  mlStart = off("tut.off_mail");
+  mlReply = off("tut.off_mail");
+  ovRun = off("tut.off_overpass");
+  svLoad = off("tut.off_street");
+  svHere = off("tut.off_street");
+  svStep = off("tut.off_street");
+  loadTrace = off("tut.off_traces");
+  goObj = off("tut.off_load_objects");
+  fetchBase = off("tut.off_load_originals");
+  setSrc = off("tut.off_imagery");
+  eliLoad = off("tut.off_catalogue");
+  dsRunUI = off("tut.off_scripts");
   call = () => new Promise(() => {});
-  acts.save = off("saving");
-  acts.reload = off("reloading");
-  acts.login = off("logging in");
+  acts.save = off("tut.off_saving");
+  acts.reload = off("tut.off_reload");
+  acts.login = off("tut.off_login");
   Storage.prototype.setItem = function (k, v) {
     if (String(k).startsWith("tut:")) return g.setItem.call(this, k, v);
   };
@@ -1156,7 +1160,7 @@ async function tutStart(ch, i) {
   pane("");
   sheet(0);
   changed();
-  msg("tutorial: bishop city park, open for practice", true);
+  msg(t("tut.start"), true);
   tutShow(ch, i);
 }
 
@@ -1202,7 +1206,7 @@ function tutQuit() {
   rsel();
   rab();
   draw();
-  msg("back to your map, every tutorial change was undone", true);
+  msg(t("tut.end"), true);
   tutMoveAt = null;
 }
 
@@ -1215,21 +1219,19 @@ function tutOffer() {
   if (!TUT.offer) {
     const o = (TUT.offer = el("div", { id: "tuto", hidden: true }));
     o.append(
-      el("b", { textContent: "new here?" }),
-      " the walkthrough opens bishop city park, a real place in california," +
-        " and moves, draws over and removes real streets, trees and buildings." +
-        " it takes a few minutes, and quitting puts every object back.",
+      el("b", { textContent: t("tut.new_here") }),
+      " " + t("tut.offer_body"),
       el(
         "div",
         { className: "tutorow" },
         el("button", {
           className: "tutogo",
-          textContent: "open the walkthrough",
+          textContent: t("tut.offer_open"),
           onclick: () => tutOpen(),
         }),
         el("button", {
           className: "tutono",
-          textContent: "not now",
+          textContent: t("tut.offer_later"),
           onclick: () => (o.hidden = true),
         }),
       ),

@@ -16,7 +16,7 @@
   along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-const CACHE = "interest-shell-v2";
+const CACHE = "interest-shell-v3";
 const TILES = "interest-tiles-v1";
 const MAX_TILES = 700;
 const TILE_HOSTS = [
@@ -34,6 +34,10 @@ self.addEventListener("install", (e) => {
       const html = await res.clone().text();
       await cache.put("/", res);
       const urls = new Set([
+        "/locales/en.json",
+        "/locales/fr.json",
+        "/locales/ja.json",
+        "/js/core/i18n.js",
         "/manifest.webmanifest",
         "/icons/icon-192.png",
         "/icons/icon-512.png",

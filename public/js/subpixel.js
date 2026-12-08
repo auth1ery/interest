@@ -68,7 +68,7 @@ function lpToggle() {
   } catch (e) {}
   const e = $("lp");
   if (e) e.checked = LP;
-  msg("loupe: " + (LP ? "on" : "off"), true);
+  msg(t("loupe.toggle", { state: t(LP ? "app.on" : "app.off") }), true);
   draw();
 }
 

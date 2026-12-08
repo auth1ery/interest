@@ -94,14 +94,14 @@ function objDiff(k, o) {
     r.tags = tagDiff(b.t, o.t);
     if (k == "n") {
       const d = mdist(b, o);
-      if (d > 0.005) r.geo = "moved " + fm(d);
+      if (d > 0.005) r.geo = t("diff.moved", { dist: fm(d) });
     } else if (k == "w") {
       if (b.n.join() != o.n.join())
-        r.geo = "nodes " + b.n.length + " > " + o.n.length;
+        r.geo = t("diff.nodes", { from: b.n.length, to: o.n.length });
     } else {
       const f = (m) => m.type + m.ref + (m.role || "");
       if (b.m.map(f).join("|") != o.m.map(f).join("|"))
-        r.geo = "members " + b.m.length + " > " + o.m.length;
+        r.geo = t("diff.members", { from: b.m.length, to: o.m.length });
     }
   }
   return r;
@@ -152,7 +152,7 @@ function bboxOf(k, o) {
 function diffGo(r) {
   const b = bboxOf(r.k, r.o);
   if (!b) {
-    msg("object not loaded");
+    msg(t("diff.object_not_loaded"));
     return;
   }
   if (r.k == "n") jump(r.o.lat, r.o.lon, Math.max(V.z, 19));
@@ -199,11 +199,11 @@ function rdiffFill(box) {
       row = el(
         "div",
         { className: cls[r.st] },
-        el("button", { textContent: "go", onclick: () => diffGo(r) }),
+        el("button", { textContent: t("diff.go"), onclick: () => diffGo(r) }),
         " " +
           sym[r.st] +
           " " +
-          KIND[r.k] +
+          t("object." + r.k) +
           " " +
           o.id +
           (o.t.name ? ' "' + o.t.name + '"' : "") +
@@ -211,11 +211,11 @@ function rdiffFill(box) {
           (r.known
             ? ""
             : r.miss
-              ? " (base version not available)"
-              : " (loading)"),
+              ? " " + t("diff.base_unavailable")
+              : " " + t("diff.loading")),
         " ",
         el("button", {
-          textContent: "revert",
+          textContent: t("diff.revert"),
           disabled: !rv.ok,
           title: rv.ok ? "" : rv.why,
           onclick: () => revert(r.k, o.id),
@@ -229,8 +229,9 @@ function rdiffFill(box) {
         box.append(el("div", { className: "dl", textContent: t })),
       );
   });
-  if (rows.length > 80) box.append("... " + (rows.length - 80) + " more");
-  if (hid) box.append(el("div", { textContent: hid + " untagged vertices" }));
+  if (rows.length > 80)
+    box.append(t("diff.more", { n: rows.length - 80 }));
+  if (hid) box.append(el("div", { textContent: t("diff.untagged", { n: hid }) }));
 }
 
 function rdiff(d) {

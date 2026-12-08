@@ -24,7 +24,12 @@ function rsel() {
   d.textContent = "";
   rab();
   const back = el("button", {
-    textContent: view == "save" ? "back" : MOB() ? "done" : "close",
+    textContent:
+      view == "save"
+        ? t("app.back")
+        : MOB()
+          ? t("app.done")
+          : t("app.close"),
     onclick: () => acts.close(),
   });
   if (view == "save") {
@@ -40,12 +45,15 @@ function rsel() {
     d.append(
       back,
       el("br"),
-      "new note at " + LAT(pnote.y).toFixed(5) + ", " + LON(pnote.x).toFixed(5),
+      t("sidebar.new_note_at", {
+        lat: LAT(pnote.y).toFixed(5),
+        lon: LON(pnote.x).toFixed(5),
+      }),
       el("br"),
       ta,
       el("br"),
       el("button", {
-        textContent: "post note",
+        textContent: t("sidebar.post_note"),
         onclick: () => postNote(ta.value),
       }),
     );
@@ -53,7 +61,7 @@ function rsel() {
   }
   if (!sel) {
     if (!MOB()) rsearch(d);
-    d.append(el("pre", { textContent: hint[tool] }));
+    d.append(el("pre", { textContent: t(hint[tool]) }));
     rpanels(d, null);
     rlist(d);
     rvalid(d);
@@ -75,22 +83,29 @@ function rsel() {
       sel.t == "n"
         ? Number.isFinite(o.lat) && Number.isFinite(o.lon)
           ? o.lat + "," + o.lon
-          : "position unknown"
+          : t("sidebar.position_unknown")
         : sel.t == "w"
-          ? "(" + o.n.length + " nodes, " + meas(o) + ")"
-          : "(" + o.m.length + " members)",
-    lk = (u, t) =>
-      el("a", { href: u, target: "_blank", rel: "noopener", textContent: t });
+          ? t("sidebar.way_info", { n: o.n.length, length: meas(o) })
+          : t("sidebar.rel_info", { n: o.m.length }),
+    lk = (u, txt) =>
+      el("a", { href: u, target: "_blank", rel: "noopener", textContent: txt });
   d.append(
     back,
     " ",
-    k + " " + o.id + (o.id > 0 ? " v" + o.v : " new") + " " + info + " ",
+    t("object." + k[0]) +
+      " " +
+      o.id +
+      " " +
+      (o.id > 0 ? t("sidebar.version", { v: o.v }) : t("sidebar.new")) +
+      " " +
+      info +
+      " ",
   );
   if (o.id > 0)
     d.append(
       lk(C.web + "/" + k + "/" + o.id, "osm"),
       " ",
-      lk(C.web + "/" + k + "/" + o.id + "/history", "history"),
+      lk(C.web + "/" + k + "/" + o.id + "/history", t("sidebar.history")),
       " ",
       lk(C.web + "/edit?editor=id&" + k + "=" + o.id, "id"),
       " ",
@@ -119,7 +134,7 @@ function rsave(d, back) {
   vnow();
   const cm = el("input", {
     size: 30,
-    placeholder: "changeset comment",
+    placeholder: t("save.comment"),
     value: cmt,
     oninput: () => {
       cmt = cm.value;
@@ -131,7 +146,7 @@ function rsave(d, back) {
   cm.setAttribute("list", "cml");
   cm.setAttribute("autocomplete", "off");
   const sg = el("button", {
-    textContent: "suggest",
+    textContent: t("save.suggest"),
     onclick: () => {
       cmt = suggestComment();
       cm.value = cmt;
@@ -142,7 +157,7 @@ function rsave(d, back) {
   });
   const sr = el("input", {
     size: 30,
-    placeholder: "source (optional)",
+    placeholder: t("save.source"),
     value: srcv,
     oninput: () => {
       srcv = sr.value;
@@ -155,7 +170,7 @@ function rsave(d, back) {
   d.append(
     back,
     el("br"),
-    el("b", { textContent: "upload to openstreetmap" }),
+    el("b", { textContent: t("save.upload_heading") }),
     el("br"),
     cm,
     sg,
@@ -165,13 +180,8 @@ function rsave(d, back) {
     el("div", {
       className: "head",
       textContent:
-        "changes: +" +
-        P.c +
-        " ~" +
-        P.m +
-        " -" +
-        P.d +
-        (n > 9000 ? " (" + n + " of 10000 max)" : ""),
+        t("save.changes", { c: P.c, m: P.m, d: P.d }) +
+        (n > 9000 ? " " + t("save.max", { n }) : ""),
     }),
   );
   if (VAL.list.length)
@@ -180,7 +190,7 @@ function rsave(d, back) {
         "div",
         null,
         el("button", {
-          textContent: VAL.list.length + " issue(s), review before upload",
+          textContent: t("save.issues", { n: VAL.list.length }),
           onclick: () => openPane("vl"),
         }),
       ),
@@ -190,16 +200,16 @@ function rsave(d, back) {
     el("br"),
     el("button", {
       id: "upb",
-      textContent: upBusy ? "uploading..." : "upload",
+      textContent: t(upBusy ? "save.uploading" : "save.upload"),
       disabled: !!upBusy,
       onclick: upload,
     }),
-    el("button", { textContent: "download .osc", onclick: exportOsc }),
+    el("button", { textContent: t("save.download"), onclick: exportOsc }),
     el("button", {
-      textContent: "discard",
+      textContent: t("save.discard"),
       disabled: !!upBusy,
       onclick: () => {
-        if (upBusy || !confirm("discard all changes?")) return;
+        if (upBusy || !confirm(t("save.discard_confirm"))) return;
         reset();
       },
     }),
@@ -208,7 +218,7 @@ function rsave(d, back) {
 
 function rnote(d, n) {
   d.append(
-    "note " + n.id + " (" + (n.open ? "open" : "closed") + ") ",
+    t("note.header", { id: n.id, state: t(n.open ? "note.open" : "note.closed") }) + " ",
     el("a", {
       href: C.web + "/note/" + n.id,
       target: "_blank",
@@ -220,7 +230,7 @@ function rnote(d, n) {
     d.append(
       el("pre", {
         textContent:
-          (m.user || "anon") +
+          (m.user || t("note.anon")) +
           " " +
           String(m.date).slice(0, 10) +
           " " +
@@ -234,11 +244,11 @@ function rnote(d, n) {
     ta,
     el("br"),
     el("button", {
-      textContent: "comment",
+      textContent: t("note.comment"),
       onclick: () => nact(n, "comment", ta.value),
     }),
     el("button", {
-      textContent: n.open ? "resolve" : "reopen",
+      textContent: t(n.open ? "note.resolve" : "note.reopen"),
       onclick: () => nact(n, n.open ? "close" : "reopen", ta.value),
     }),
   );
@@ -260,7 +270,7 @@ function popup(items, x, y) {
   );
   d.append(
     el("button", {
-      textContent: "cancel",
+      textContent: t("app.cancel"),
       onclick: () => {
         d.hidden = true;
       },

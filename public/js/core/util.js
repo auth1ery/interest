@@ -65,37 +65,36 @@ const has = (t) => {
 
 const BAD = /fail|error|required|too long|bad tag|conflict|first/i;
 
-const msg = (s, quiet) => {
+const msg = (s, quiet, bad) => {
   $("st").textContent = s;
   if (quiet || !s || typeof toast != "function") return;
   if (MOB()) toast(s);
-  else if (BAD.test(s)) toast(s, 6000);
+  else if (bad || BAD.test(s)) toast(s, 6000);
 };
 
 const ago = (iso) => {
-  const t = Date.parse(iso);
-  if (!isFinite(t)) return "";
-  const s = Math.max(0, (Date.now() - t) / 1000),
-    u = (n, w) => n + " " + w + (n == 1 ? "" : "s") + " ago";
-  if (s < 90) return "just now";
+  const at = Date.parse(iso);
+  if (!isFinite(at)) return "";
+  const s = Math.max(0, (Date.now() - at) / 1000);
+  if (s < 90) return t("time.just_now");
   const m = s / 60;
-  if (m < 90) return Math.round(m) + " min ago";
+  if (m < 90) return t("time.minute", { n: Math.round(m) });
   const h = m / 60;
-  if (h < 36) return u(Math.round(h), "hour");
+  if (h < 36) return t("time.hour", { n: Math.round(h) });
   const d = h / 24;
-  if (d < 45) return u(Math.round(d), "day");
+  if (d < 45) return t("time.day", { n: Math.round(d) });
   const mo = d / 30.44;
-  if (mo < 24) return u(Math.round(mo), "month");
-  return u(Math.round(d / 365.25), "year");
+  if (mo < 24) return t("time.month", { n: Math.round(mo) });
+  return t("time.year", { n: Math.round(d / 365.25) });
 };
 
 const copyText = async (s) => {
   try {
     await navigator.clipboard.writeText(s);
-    msg("copied " + (s.length > 60 ? s.slice(0, 57) + "..." : s), true);
+    msg(t("msg.copied", { text: s.length > 60 ? s.slice(0, 57) + "..." : s }), true);
     return true;
   } catch (e) {
-    msg("copy failed");
+    msg(t("msg.copy_failed"));
     return false;
   }
 };
@@ -130,8 +129,8 @@ function askNum(label, key, def) {
         { id: "ask" },
         label + " ",
         inp,
-        el("button", { textContent: "ok", onclick: go }),
-        el("button", { textContent: "cancel", onclick: () => done(null) }),
+        el("button", { textContent: t("app.ok"), onclick: go }),
+        el("button", { textContent: t("app.cancel"), onclick: () => done(null) }),
       );
     inp.onkeydown = (e) => {
       if (e.key == "Enter") {
@@ -151,5 +150,7 @@ function askNum(label, key, def) {
 // "2025-06-01 12:00 utc"
 const stamp = (iso) =>
   isFinite(Date.parse(iso))
-    ? new Date(iso).toISOString().slice(0, 16).replace("T", " ") + " utc"
+    ? t("time.utc", {
+        date: new Date(iso).toISOString().slice(0, 16).replace("T", " "),
+      })
     : "";

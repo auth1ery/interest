@@ -123,7 +123,7 @@ function roleInput(v, f) {
   const i = el("input", {
     value: v,
     size: 8,
-    placeholder: "role",
+    placeholder: t("rel.role"),
     spellcheck: false,
     onchange: () => f(i.value.trim()),
   });
@@ -174,7 +174,7 @@ function rrels(d, o) {
       if (r.st != 3 && m.type == T && m.ref == o.id) mine.push([r, i]);
     }),
   );
-  d.append(el("br"), el("b", { textContent: "relations" }));
+  d.append(el("br"), el("b", { textContent: t("rel.relations") }));
   mine.forEach(([r, i]) =>
     d.append(
       el(
@@ -192,7 +192,7 @@ function rrels(d, o) {
         ),
         el("button", {
           textContent: "x",
-          title: "remove from relation",
+          title: t("rel.remove_from"),
           onclick: () => relEdit(r, () => r.m.splice(i, 1)),
         }),
       ),
@@ -203,15 +203,18 @@ function rrels(d, o) {
     s = el(
       "select",
       null,
-      el("option", { value: "", textContent: "add to relation..." }),
+      el("option", { value: "", textContent: t("rel.add_to") }),
       ...opts.map((r) =>
         el("option", {
           value: r.id,
           textContent: title(r, "relation") + " (" + r.m.length + ")",
         }),
       ),
-      ...["multipolygon", "route", "boundary", "restriction"].map((t) =>
-        el("option", { value: "n:" + t, textContent: "new " + t }),
+      ...["multipolygon", "route", "boundary", "restriction"].map((ty) =>
+        el("option", {
+          value: "n:" + ty,
+          textContent: t("rel.new", { type: ty }),
+        }),
       ),
     );
   s.onchange = () => {
@@ -226,7 +229,7 @@ function rrels(d, o) {
         );
     }
   };
-  d.append(el("div", null, "role ", role, " ", s));
+  d.append(el("div", null, t("rel.role") + " ", role, " ", s));
 }
 
 async function loadFull(r) {
@@ -241,9 +244,9 @@ async function loadFull(r) {
     );
     draw();
     rsel();
-    msg("loaded all members");
+    msg(t("rel.loaded"));
   } catch (x) {
-    msg("load failed: " + x.message);
+    msg(t("rel.failed", { msg: x.message }), 0, 1);
   }
 }
 
@@ -251,8 +254,8 @@ function rmembers(d, o, all) {
   const box = el("div");
   d.append(
     el("br"),
-    el("b", { textContent: "members (" + o.m.length + ") " }),
-    el("button", { textContent: "load all", onclick: () => loadFull(o) }),
+    el("b", { textContent: t("rel.members", { n: o.m.length }) + " " }),
+    el("button", { textContent: t("rel.load_all"), onclick: () => loadFull(o) }),
     box,
   );
   const lim = all ? o.m.length : Math.min(o.m.length, 100);
@@ -274,7 +277,7 @@ function rmembers(d, o, all) {
           textContent:
             obj && obj.st != 3
               ? title(obj, m.type)
-              : m.type + " " + m.ref + " (not loaded)",
+              : t("rel.not_loaded", { type: m.type, id: m.ref }),
           disabled: !obj || obj.st == 3,
           onclick: () => pickObj(m.type[0], m.ref),
         }),
@@ -286,17 +289,17 @@ function rmembers(d, o, all) {
         ),
         el("button", {
           textContent: "^",
-          title: "move up",
+          title: t("rel.move_up"),
           onclick: mv(-1),
         }),
         el("button", {
           textContent: "v",
-          title: "move down",
+          title: t("rel.move_down"),
           onclick: mv(1),
         }),
         el("button", {
           textContent: "x",
-          title: "remove member",
+          title: t("rel.remove_member"),
           onclick: () => relEdit(o, () => o.m.splice(i, 1)),
         }),
       ),
@@ -305,7 +308,7 @@ function rmembers(d, o, all) {
   if (!all && o.m.length > 100)
     box.append(
       el("button", {
-        textContent: "show all (" + o.m.length + ")",
+        textContent: t("rel.show_all", { n: o.m.length }),
         onclick: () => {
           box.replaceWith(
             (() => {
@@ -327,7 +330,7 @@ function rlist(d) {
       "details",
       null,
       el("summary", {
-        textContent: "relations loaded (" + rs.length + ")",
+        textContent: t("rel.loaded_list", { n: rs.length }),
       }),
       el(
         "div",
