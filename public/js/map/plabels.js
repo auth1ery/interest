@@ -25,10 +25,10 @@
 // hierarchy and collision rules as the on-data labels.
 
 const PLURL = "https://tiles.versatiles.org/tiles/osm-vector/";
-const PLT = new Map(); // "z/x/y" -> decoded tile, or null after a failure
+const PLT = new Map(); // "z/x/y" -> decoded tile
 const PLQ = [];
 const PLPEND = new Set();
-const PLFAIL = new Map();
+const PLFAIL = new Map(); // "z/x/y" -> { n, tm }: failure count and retry timer
 let PLACT = 0;
 
 const plTD = new TextDecoder();
@@ -242,6 +242,8 @@ async function plLoad(k, z, x, y) {
     if (!r.ok) throw new Error("labels " + r.status);
     const buf = await r.arrayBuffer();
     PLT.set(k, plDecode(new Uint8Array(buf), z, x, y));
+    const f = PLFAIL.get(k);
+    if (f && f.tm) clearTimeout(f.tm);
     PLFAIL.delete(k);
     if (PLT.size > 80) {
       for (const old of PLT.keys()) {
@@ -251,12 +253,20 @@ async function plLoad(k, z, x, y) {
     }
     draw();
   } catch (e) {
-    // keep the tile out of the queue for a bit, then allow another try
-    const f = PLFAIL.get(k) || 0;
-    if (f < 3) {
-      PLFAIL.set(k, f + 1);
-      setTimeout(plRefresh, 15000 * (f + 1));
-    } else PLT.set(k, null);
+    // retry with a backoff that tops out at five minutes, forever. a short
+    // wifi or tile-server outage used to mark the tile as permanently failed,
+    // which left blank labels until the page was reloaded.
+    const f = PLFAIL.get(k),
+      n = f ? f.n : 0;
+    if (f && f.tm) clearTimeout(f.tm);
+    PLT.delete(k);
+    const wait = Math.min(300000, 15000 * (n + 1));
+    PLFAIL.set(k, { n: n + 1, tm: setTimeout(plRefresh, wait) });
+    if (PLFAIL.size > 400) {
+      const [old, v] = PLFAIL.entries().next().value;
+      clearTimeout(v.tm);
+      PLFAIL.delete(old);
+    }
   } finally {
     clearTimeout(to);
   }

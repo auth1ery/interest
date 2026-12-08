@@ -20,6 +20,13 @@
 
 let zsBase = "";
 
+// pump only runs three loads at a time, so a request that never settles would
+// stop all map loading until a page reload. generous enough for a dense z16
+// cell on a slow link, but short enough that a stalled connection frees its
+// slot and the normal retry/backoff takes over. uploads are not timed: a large
+// changeset can legitimately take minutes.
+const LOAD_TIMEOUT = 45000;
+
 function zsShow() {
   const n = jq.length + act;
   $("zs").textContent = [zsBase, n ? "loading " + n : ""]
@@ -61,9 +68,11 @@ function pump() {
   if (typeof navigator !== "undefined" && !navigator.onLine) return;
   while (act < 3 && jq.length && Date.now() >= hold) {
     const j = jq.shift();
+    let ok = 0;
     act++;
     j.run()
       .then(() => {
+        ok = 1;
         failCount = 0;
       })
       .catch((x) => {
@@ -92,6 +101,19 @@ function pump() {
       .finally(() => {
         act--;
         zsShow();
+        // a retry that finally loads used to leave the load-failure message on
+        // the status line forever. clear only that stale load message, and
+        // only once nothing is loading, queued, backing off or waiting to
+        // retry, so a failure from another cell is never hidden.
+        if (
+          ok &&
+          !act &&
+          !jq.length &&
+          !retryT &&
+          Date.now() >= hold &&
+          $("st").textContent.startsWith("load failed: ")
+        )
+          msg("", true);
         pump();
       });
   }
@@ -135,18 +157,32 @@ async function call(m, p, o = {}) {
   const h = {};
   if (o.auth && tok) h.Authorization = "Bearer " + tok;
   if (o.ct) h["Content-Type"] = o.ct;
-  const r = await fetch(C.api + "/api/0.6" + p, {
-    method: m,
-    headers: h,
-    body: o.body,
-  });
-  if (!r.ok) {
-    const t = await r.text();
-    const e = new Error(r.status + " " + t.slice(0, 160));
-    e.s = r.status;
+  const ctl = o.timeout ? new AbortController() : null,
+    to = ctl ? setTimeout(() => ctl.abort(), o.timeout) : 0;
+  try {
+    const r = await fetch(C.api + "/api/0.6" + p, {
+      method: m,
+      headers: h,
+      body: o.body,
+      signal: ctl ? ctl.signal : undefined,
+    });
+    if (!r.ok) {
+      const t = await r.text();
+      const e = new Error(r.status + " " + t.slice(0, 160));
+      e.s = r.status;
+      throw e;
+    }
+    // read the body here too when asked: a server that sends headers and then
+    // stalls mid-body would still hold the load slot otherwise
+    if (o.json) return await r.json();
+    if (o.text) return await r.text();
+    return r;
+  } catch (e) {
+    if (e.name == "AbortError") throw new Error("timed out");
     throw e;
+  } finally {
+    clearTimeout(to);
   }
-  return r;
 }
 
 function merge(j) {
@@ -225,9 +261,12 @@ const bb = (z, x, y) => {
 const dataJob = (z, x, y) => ({
   key: "d" + z + "/" + x + "/" + y,
   run: async () => {
-    let r;
+    let j;
     try {
-      r = await call("GET", "/map.json?bbox=" + bb(z, x, y));
+      j = await call("GET", "/map.json?bbox=" + bb(z, x, y), {
+        timeout: LOAD_TIMEOUT,
+        json: 1,
+      });
     } catch (er) {
       if (er.s == 400 && z < 18) {
         for (let i = 0; i < 4; i++)
@@ -236,7 +275,7 @@ const dataJob = (z, x, y) => ({
       }
       throw er;
     }
-    merge(await r.json());
+    merge(j);
     dcount++;
     draw();
   },
@@ -249,9 +288,14 @@ const trkJob = (z, x, y) => ({
       b = bb(z, x, y),
       a = [];
     for (let p = 0; p < 2; p++) {
-      const r = await call("GET", "/trackpoints?bbox=" + b + "&page=" + p);
       const t = new DOMParser()
-        .parseFromString(await r.text(), "text/xml")
+        .parseFromString(
+          await call("GET", "/trackpoints?bbox=" + b + "&page=" + p, {
+            timeout: LOAD_TIMEOUT,
+            text: 1,
+          }),
+          "text/xml",
+        )
         .getElementsByTagName("trkpt");
       for (let i = 0; i < t.length; i++)
         a.push(X(+t[i].getAttribute("lon")), Y(+t[i].getAttribute("lat")));
@@ -315,9 +359,15 @@ function hashSync() {
       sel && (sel.t == "n" || sel.t == "w" || sel.t == "r") && sel.id > 0
         ? "&id=" + sel.t + sel.id
         : "";
-  // keep history.state: mobile.js uses it for the back button
-  history.replaceState(history.state, "", h + id);
-  localStorage.setItem("v", h);
+  // keep history.state: mobile.js uses it for the back button. safari throws
+  // after 100 replaceState calls in 30s, which used to abort doRefresh before
+  // it queued any data: a stale url is better than a map that stops loading.
+  try {
+    history.replaceState(history.state, "", h + id);
+  } catch (e) {}
+  try {
+    localStorage.setItem("v", h);
+  } catch (e) {}
 }
 0;
 

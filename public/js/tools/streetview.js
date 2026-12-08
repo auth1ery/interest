@@ -20,6 +20,24 @@
 
 const SV = { imgs: new Map(), cur: null, follow: 1 };
 
+// every load adds up to 300 images, so walking around all day would otherwise
+// grow this map (and the per-frame scan in svDraw) without bound
+const SV_MAX = 4000;
+
+function svTrim() {
+  while (SV.imgs.size > SV_MAX) {
+    const k = SV.imgs.keys().next().value;
+    if (SV.cur && k == SV.cur.id) {
+      // keep the image being shown: move it to the newest end
+      const v = SV.imgs.get(k);
+      SV.imgs.delete(k);
+      SV.imgs.set(k, v);
+      continue;
+    }
+    SV.imgs.delete(k);
+  }
+}
+
 async function svLoad(lat, lon, r) {
   if (!C.mt) {
     msg("mapillary token not configured");
@@ -60,6 +78,7 @@ async function svLoad(lat, lon, r) {
         u: x.thumb_1024_url,
       });
     }
+    svTrim();
     draw();
     return 1;
   } catch (e) {

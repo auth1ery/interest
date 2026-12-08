@@ -435,7 +435,8 @@ function setApply() {
 
 // ---- settings pane -----------------------------------------------------
 
-let KCAP = "";
+let KCAP = "",
+  KCAP_BTN = null;
 
 const setRedraw = () => {
   if (typeof draw == "function" && READY) draw();
@@ -446,7 +447,13 @@ const setResize = () => {
 };
 
 function setCapture(id, btn) {
+  // moving to another row while a capture is armed: put the old button back
+  if (KCAP_BTN && KCAP_BTN !== btn) {
+    KCAP_BTN.textContent = "change";
+    KCAP_BTN.classList.remove("cap");
+  }
   KCAP = id;
+  KCAP_BTN = btn;
   btn.textContent = "press a key...";
   btn.classList.add("cap");
 }
@@ -455,6 +462,14 @@ addEventListener(
   "keydown",
   (e) => {
     if (!KCAP) return;
+    // the pane can close (or be rebuilt) while a capture is armed. if that
+    // happened, drop the capture and let the key through: otherwise the next
+    // keypress anywhere was swallowed and silently rebound an action.
+    if (!KCAP_BTN || !KCAP_BTN.isConnected || $("pset").hidden) {
+      KCAP = "";
+      KCAP_BTN = null;
+      return;
+    }
     // this capture listener is registered before the command palette's, and
     // stopImmediatePropagation keeps the editor from acting on the very key
     // that is being assigned.
@@ -462,6 +477,7 @@ addEventListener(
     e.stopImmediatePropagation();
     if (e.key == "Escape") {
       KCAP = "";
+      KCAP_BTN = null;
       rsettings();
       return;
     }
@@ -469,6 +485,7 @@ addEventListener(
     if (!c) return;
     const id = KCAP;
     KCAP = "";
+    KCAP_BTN = null;
     if (kbSet(id, c)) msg("key set: " + c, true);
     rsettings();
   },

@@ -39,6 +39,10 @@ const tc = new Map();
 
 let tileRetryT = 0;
 
+// 4s, 8s, ... capped at about 8.5 minutes. long enough that a visible tile
+// heals after a short outage without hammering the server for a broken url.
+const tileWait = (errN) => 4000 * Math.pow(2, Math.min((errN || 1) - 1, 7));
+
 // one timer serves every failed tile. a tile that errored later than the one
 // that set the timer is still inside its own backoff and would otherwise stay
 // blank forever with no timer left, so run the timer again for the next one.
@@ -46,15 +50,16 @@ function tileRetrySoon(ms) {
   if (tileRetryT) return;
   tileRetryT = setTimeout(() => {
     tileRetryT = 0;
+    if (typeof navigator !== "undefined" && !navigator.onLine) return;
     draw();
     let next = 0;
     for (const t of tc.values())
-      if (t.ld == -1 && t.errN < 4) {
-        const w =
-          4000 * Math.pow(2, Math.min(t.errN - 1, 4)) +
-          100 -
-          (Date.now() - t.et);
-        if (!next || w < next) next = Math.max(100, w);
+      if (t.ld == -1) {
+        const w = tileWait(t.errN) + 100 - (Date.now() - t.et);
+        // already due: the draw above retried it if it is on screen. one that
+        // scrolled away is picked up by tile() when it comes back, so do not
+        // keep a 100ms timer and a full repaint running for it forever.
+        if (w > 0 && (!next || w < next)) next = Math.max(100, w);
       }
     if (next) tileRetrySoon(next);
   }, ms);
@@ -155,9 +160,14 @@ function tile(z, x, y, s = src) {
     tc.delete(k);
     tc.set(k, t);
     if (t.ld != -1) return t;
+    // no network: keep the failed tile as it is instead of queueing requests
+    // that are only going to fail again. the online listener retries them.
+    if (typeof navigator !== "undefined" && !navigator.onLine) return t;
     errN = t.errN || 1;
-    const wait = 4000 * Math.pow(2, Math.min(errN - 1, 4));
-    if (errN >= 4 || Date.now() - t.et < wait) return t;
+    const wait = tileWait(errN);
+    // even after many failures keep retrying on the capped backoff. giving up
+    // for good left a blank tile until "reload imagery" or a page refresh.
+    if (Date.now() - t.et < wait) return t;
     tcEvict(k);
   }
   t = new Image();
@@ -174,9 +184,8 @@ function tile(z, x, y, s = src) {
     t.ld = -1;
     t.et = Date.now();
     t.errN = (t.errN || 0) + 1;
-    if (t.errN < 4 && (typeof navigator === "undefined" || navigator.onLine)) {
-      const wait = 4000 * Math.pow(2, Math.min(t.errN - 1, 4)) + 100;
-      tileRetrySoon(wait);
+    if (typeof navigator === "undefined" || navigator.onLine) {
+      tileRetrySoon(tileWait(t.errN) + 100);
     }
   };
   t.src = tileUrl(z, x, y, s);

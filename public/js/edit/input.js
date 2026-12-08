@@ -264,6 +264,14 @@ addEventListener("blur", () => {
   drag = null;
   pinch = null;
   ptr.clear();
+  // a blur can also land in the middle of "drag anywhere to move": without
+  // this the editor stayed in move mode, so every later drag moved the
+  // selection instead of panning until the page was reloaded.
+  if (moveObj) {
+    moveObj = null;
+    c.style.cursor = tool == "sel" ? "" : "crosshair";
+    msg("move cancelled");
+  }
 });
 
 c.addEventListener(
