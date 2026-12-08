@@ -56,7 +56,8 @@ function applyTags() {
 
 const recentTags = () => {
   try {
-    return JSON.parse(localStorage.getItem("rtg") || "[]");
+    const r = JSON.parse(localStorage.getItem("rtg") || "[]");
+    return Array.isArray(r) ? r : [];
   } catch (e) {
     return [];
   }
@@ -70,7 +71,11 @@ function rememberTags(a, b) {
     r = r.filter((x) => x != s);
     r.unshift(s);
   }
-  localStorage.setItem("rtg", JSON.stringify(r.slice(0, 12)));
+  // a full or blocked localStorage used to throw here after snap() had
+  // recorded the edit but before o.t was changed, breaking every tag edit
+  try {
+    localStorage.setItem("rtg", JSON.stringify(r.slice(0, 12)));
+  } catch (e) {}
 }
 
 function syncRows() {
@@ -273,7 +278,8 @@ const cnt = (n) =>
 
 const recent = () => {
   try {
-    return JSON.parse(localStorage.getItem("rp") || "[]");
+    const r = JSON.parse(localStorage.getItem("rp") || "[]");
+    return Array.isArray(r) ? r : [];
   } catch (e) {
     return [];
   }
@@ -282,7 +288,9 @@ const recent = () => {
 const remember = (p) => {
   const r = recent().filter((x) => x != p.l);
   r.unshift(p.l);
-  localStorage.setItem("rp", JSON.stringify(r.slice(0, 8)));
+  try {
+    localStorage.setItem("rp", JSON.stringify(r.slice(0, 8)));
+  } catch (e) {}
 };
 
 function geomOf(o) {
@@ -576,7 +584,9 @@ const modeBtn = () =>
     textContent: tmode == "text" ? "row editor" : "text editor",
     onclick: () => {
       tmode = tmode == "text" ? "rows" : "text";
-      localStorage.setItem("tgm", tmode);
+      try {
+        localStorage.setItem("tgm", tmode);
+      } catch (e) {}
       rsel();
     },
   });

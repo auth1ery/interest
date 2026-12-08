@@ -46,7 +46,9 @@ function rpanels(d, o) {
       );
     dt.ontoggle = () => {
       PNL[p.id] = dt.open;
-      localStorage.setItem("po", JSON.stringify(PNL));
+      try {
+        localStorage.setItem("po", JSON.stringify(PNL));
+      } catch (e) {}
     };
     try {
       p.render(box, o);

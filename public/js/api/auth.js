@@ -32,8 +32,13 @@ async function login() {
   const v = b64(crypto.getRandomValues(new Uint8Array(32))),
     s = b64(crypto.getRandomValues(new Uint8Array(16)));
   const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(v));
-  localStorage.setItem("pv", v);
-  localStorage.setItem("ps", s);
+  try {
+    localStorage.setItem("pv", v);
+    localStorage.setItem("ps", s);
+  } catch (e) {
+    msg("login needs browser storage");
+    return;
+  }
   location.href =
     C.web +
     "/oauth2/authorize?" +
@@ -59,8 +64,10 @@ function logout() {
   }).catch(() => {});
   tok = "";
   user = "";
-  localStorage.removeItem("tk");
-  localStorage.removeItem("un");
+  try {
+    localStorage.removeItem("tk");
+    localStorage.removeItem("un");
+  } catch (e) {}
   showUser();
   mlClear();
 }
@@ -77,10 +84,15 @@ function showUser() {
 async function whoami() {
   try {
     const j = await (
-      await call("GET", "/user/details.json", { auth: 1 })
+      await call("GET", "/user/details.json", {
+        auth: 1,
+        timeout: 30000,
+      })
     ).json();
     user = j.user.display_name;
-    localStorage.setItem("un", user);
+    try {
+      localStorage.setItem("un", user);
+    } catch (e) {}
   } catch (x) {
     if (x.s == 401) {
       tok = "";
@@ -113,14 +125,20 @@ async function oauthReturn() {
         client_id: C.cid,
         code_verifier: localStorage.getItem("pv"),
       }),
+      ...fetchTimeout(30000),
     });
     const j = await r.json();
     if (!j.access_token)
       throw new Error(j.error_description || j.error || "no token");
     tok = j.access_token;
-    localStorage.setItem("tk", tok);
-    localStorage.removeItem("pv");
-    localStorage.removeItem("ps");
+    // a session can still work without persistent storage (private mode,
+    // full quota); losing it on reload is better than failing the login after
+    // the server already issued the token
+    try {
+      localStorage.setItem("tk", tok);
+      localStorage.removeItem("pv");
+      localStorage.removeItem("ps");
+    } catch (e) {}
     await whoami();
     msg("logged in");
     mlStart();

@@ -1102,7 +1102,9 @@ function tutPutBack() {
     OFFS = JSON.parse(s.offs);
   } catch (e) {}
   if (s.hash != location.hash)
-    history.replaceState(history.state, "", s.hash || location.pathname);
+    try {
+      history.replaceState(history.state, "", s.hash || location.pathname);
+    } catch (e) {}
   $("ld").checked = !!L.d;
   $("ln").checked = !!L.n;
   $("lt").checked = !!L.t;

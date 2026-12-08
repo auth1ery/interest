@@ -45,15 +45,19 @@ async function loadNotes() {
     .join(",");
   try {
     const j = await (
-      await call("GET", "/notes.json?limit=100&closed=-1&bbox=" + b)
+      await call("GET", "/notes.json?limit=100&closed=-1&bbox=" + b, {
+        timeout: 30000,
+      })
     ).json();
-    if (my != nt) return;
+    // the layer can be switched off while this request is in flight. without
+    // the L.n test the reply used to refill the cleared layer.
+    if (my != nt || !L.n) return;
     notes.clear();
     for (const f of j.features) notes.set(f.properties.id, pn(f));
     if (sel && sel.t == "o" && !notes.has(sel.id)) notes.set(sel.id, sel.o);
     draw();
   } catch (x) {
-    if (my == nt) msg("notes failed: " + x.message);
+    if (my == nt && L.n) msg("notes failed: " + x.message);
   }
 }
 
@@ -81,7 +85,9 @@ async function postNote(text) {
     notes.set(n.id, n);
     setTool("sel");
     select("o", n.id, n);
-    sheet(1);
+    // the sheet is a phone affordance. asking for it on desktop left the
+    // global sheetOn flag stuck true for the rest of the session.
+    if (MOB()) sheet(1);
     msg("note " + n.id + " created");
   } catch (x) {
     msg("note failed: " + x.message);

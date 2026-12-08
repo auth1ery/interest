@@ -63,7 +63,7 @@ c.addEventListener("pointerdown", (e) => {
       pt: e.pointerType,
       lp: 0,
     };
-    if (tool == "sel" && tok && !moveObj && !MEAS.on) {
+    if (tool == "sel" && tok && !moveObj && !upBusy && !MEAS.on) {
       const h = hit(e.offsetX, e.offsetY, 0);
       if (h && h.k == "n") {
         const n = h.o,
@@ -76,7 +76,7 @@ c.addEventListener("pointerdown", (e) => {
           drag.node = n;
       }
     }
-    if (moveObj) drag.move = 1;
+    if (moveObj && !upBusy) drag.move = 1;
     if (e.pointerType != "mouse" && !moveObj) {
       drag.lp = setTimeout(() => {
         if (drag && !drag.mv && !drag.node) {

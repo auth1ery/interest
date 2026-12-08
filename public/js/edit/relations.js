@@ -234,7 +234,9 @@ async function loadFull(r) {
   try {
     merge(
       await (
-        await call("GET", "/relation/" + r.id + "/full.json")
+        await call("GET", "/relation/" + r.id + "/full.json", {
+          timeout: 60000,
+        })
       ).json(),
     );
     draw();

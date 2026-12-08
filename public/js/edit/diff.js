@@ -34,7 +34,9 @@ function baseOf(k, id) {
 
 async function fetchBase(k, o) {
   const j = await (
-    await call("GET", "/" + KIND[k] + "/" + o.id + "/" + o.v + ".json")
+    await call("GET", "/" + KIND[k] + "/" + o.id + "/" + o.v + ".json", {
+      timeout: LOAD_TIMEOUT,
+    })
   ).json();
   const s = j.elements && j.elements[0];
   if (!s) throw new Error("no such version");

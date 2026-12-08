@@ -37,6 +37,14 @@ const C = (() => {
 
 const $ = (i) => document.getElementById(i);
 
+// a fetch that never settles holds one of the browser's few connections to a
+// host for the rest of the session. use this for one-shot reads; requests that
+// may legitimately take a long time (uploads) must keep their own policy.
+const fetchTimeout = (ms) =>
+  typeof AbortSignal != "undefined" && AbortSignal.timeout
+    ? { signal: AbortSignal.timeout(ms) }
+    : {};
+
 const el = (t, p, ...k) => {
   const e = document.createElement(t);
   if (p) Object.assign(e, p);

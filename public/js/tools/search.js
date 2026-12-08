@@ -35,7 +35,11 @@ async function goObj(type, id, r, fit = true) {
       type == "node"
         ? "/node/" + id + ".json"
         : "/" + type + "/" + id + "/full.json";
-    merge(await (await call("GET", path)).json());
+    merge(
+      await (
+        await call("GET", path, { timeout: LOAD_TIMEOUT })
+      ).json(),
+    );
     r.textContent = "";
     const k = type[0];
     if (!store(k).has(id)) {
@@ -95,6 +99,7 @@ async function search(s, r) {
       await fetch(
         "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&q=" +
           encodeURIComponent(s),
+        fetchTimeout(15000),
       )
     ).json();
     r.textContent = "";

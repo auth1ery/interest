@@ -198,7 +198,10 @@ $("gc").onclick = () => {
 async function loadTrace(t) {
   try {
     const x = await (
-      await call("GET", "/gpx/" + t.id + "/data.xml", { auth: 1 })
+      await call("GET", "/gpx/" + t.id + "/data.xml", {
+        auth: 1,
+        timeout: 60000,
+      })
     ).text();
     addLines(gpx(x), t.n);
   } catch (er) {
@@ -256,7 +259,12 @@ $("mt").onclick = async () => {
   try {
     const x = new DOMParser()
         .parseFromString(
-          await (await call("GET", "/user/gpx_files", { auth: 1 })).text(),
+          await (
+            await call("GET", "/user/gpx_files", {
+              auth: 1,
+              timeout: 30000,
+            })
+          ).text(),
           "text/xml",
         )
         .getElementsByTagName("gpx_file"),
@@ -279,7 +287,8 @@ $("mt").onclick = async () => {
 
 const cuHist = () => {
   try {
-    return JSON.parse(localStorage.getItem("cul") || "[]");
+    const r = JSON.parse(localStorage.getItem("cul") || "[]");
+    return Array.isArray(r) ? r : [];
   } catch (e) {
     return [];
   }
@@ -296,8 +305,13 @@ function cuRemember(v) {
 function bgInit() {
   if (!SRC[src]) src = "osm";
   try {
-    OFFS = JSON.parse(localStorage.getItem("offs") || "{}");
-  } catch (e) {}
+    const o = JSON.parse(localStorage.getItem("offs") || "{}");
+    // null/array/string from an old or damaged entry used to make OFFS[src]
+    // throw during startup and take the whole editor down with it
+    OFFS = o && typeof o == "object" && !Array.isArray(o) ? o : {};
+  } catch (e) {
+    OFFS = {};
+  }
   BR = Math.min(1, Math.max(0.2, +localStorage.getItem("brt") || 1));
   $("br").value = Math.round(BR * 100);
   const d = $("bgl");
@@ -338,7 +352,9 @@ function bgInit() {
       return;
     }
     SRC.custom.u = v;
-    localStorage.setItem("cu", v);
+    try {
+      localStorage.setItem("cu", v);
+    } catch (e) {}
     if (v) cuRemember(v);
     for (const k of [...tc.keys()]) if (k.startsWith("custom/")) tcEvict(k);
     if (v) src = "custom";
@@ -472,7 +488,9 @@ const openPane = (n) => {
 
 function setSrc(k) {
   src = k;
-  localStorage.setItem("bg", k);
+  try {
+    localStorage.setItem("bg", k);
+  } catch (e) {}
   $("at").textContent = SRC[k].a;
   offIn();
   draw();
@@ -484,7 +502,11 @@ const offIn = () => {
   $("oy").value = o[1];
 };
 
-const offSave = () => localStorage.setItem("offs", JSON.stringify(OFFS));
+const offSave = () => {
+  try {
+    localStorage.setItem("offs", JSON.stringify(OFFS));
+  } catch (e) {}
+};
 
 ["ox", "oy"].forEach((id, i) => {
   $(id).onchange = (e) => {

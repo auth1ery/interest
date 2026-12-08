@@ -384,7 +384,8 @@ async function saveDraftNow() {
 
 const cmHist = () => {
   try {
-    return JSON.parse(localStorage.getItem("cmh") || "[]");
+    const r = JSON.parse(localStorage.getItem("cmh") || "[]");
+    return Array.isArray(r) ? r : [];
   } catch (e) {
     return [];
   }
@@ -410,6 +411,14 @@ function cmRemember(s) {
 }
 
 async function upload() {
+  // an upload can take minutes. without this guard the panel is rebuilt while
+  // the request is still in flight, so a second upload can start and edits
+  // made meanwhile are thrown away by reset() when the first one finishes.
+  if (upBusy) return;
+  if (typeof rvBusy != "undefined" && rvBusy) {
+    msg("revert in progress");
+    return;
+  }
   if (!need()) return;
   const cm = cmt.trim();
   if (!cm) {
@@ -422,6 +431,10 @@ async function upload() {
     return;
   }
   const ub = $("upb");
+  upBusy = 1;
+  // armed "drag anywhere to move" would otherwise keep editing the map while
+  // the uploaded snapshot is in flight
+  moveObj = null;
   if (ub) ub.disabled = true;
   try {
     if (!cs) {
@@ -438,13 +451,21 @@ async function upload() {
       ct: "text/xml",
       body: osc(cs),
     });
-    call("PUT", "/changeset/" + cs + "/close", { auth: 1 }).catch(() => {});
+    call("PUT", "/changeset/" + cs + "/close", {
+      auth: 1,
+      timeout: 30000,
+    }).catch(() => {});
     const id = cs;
     cs = 0;
     cmRemember(cm);
     cmt = "";
     imgUsed.clear();
-    localStorage.removeItem("cm");
+    // storage can refuse writes in a private window or when it is full. this
+    // line runs after the upload succeeded, so a throw here used to leave the
+    // button disabled and invite a second upload of the same edits.
+    try {
+      localStorage.removeItem("cm");
+    } catch (e) {}
     view = "sel";
     sheet(0);
     reset();
@@ -464,6 +485,13 @@ async function upload() {
     msg("upload failed: " + x.message);
     const b = $("upb");
     if (b) b.disabled = false;
+  } finally {
+    upBusy = 0;
+    const b = $("upb");
+    if (b) {
+      b.disabled = false;
+      b.textContent = "upload";
+    }
   }
 }
 
@@ -485,6 +513,10 @@ function reset() {
   if (typeof ch !== "undefined") ch = { t: 0, h: null };
   sel = null;
   draft = [];
+  SHP = [];
+  pnote = null;
+  moveObj = null;
+  sheet(0);
   dcount = 0;
   BV++;
   RV++;
@@ -540,15 +572,32 @@ async function loadDraft() {
     }
     const d = JSON.parse(raw || "null");
     if (d) {
-      d.n.forEach((n) => nodes.set(n.id, n));
-      d.w.forEach((w) => ways.set(w.id, w));
-      (d.q || []).forEach((r) => rels.set(r.id, r));
-      d.r.forEach((r) => rel.add(r));
-      nid = Math.min(nid, d.nid);
-      toast("restored unsaved changes", 15000, {
-        label: "discard",
-        fn: () => reset(),
-      });
+      const dn = Array.isArray(d.n) ? d.n : [],
+        dw = Array.isArray(d.w) ? d.w : [],
+        dq = Array.isArray(d.q) ? d.q : [],
+        dr = Array.isArray(d.r) ? d.r : [];
+      for (const n of dn)
+        if (n && Number.isFinite(n.id)) nodes.set(n.id, n);
+      for (const w of dw)
+        if (w && Number.isFinite(w.id)) ways.set(w.id, w);
+      for (const r of dq)
+        if (r && Number.isFinite(r.id)) rels.set(r.id, r);
+      for (const r of dr) if (typeof r == "string") rel.add(r);
+      // an older or damaged draft can have no usable nid. Math.min(nid,
+      // undefined) is NaN, and then every new node, way and relation got id
+      // NaN and overwrote the previous one. derive the next free negative id
+      // from whatever was actually restored instead.
+      let low =
+        Number.isFinite(d.nid) && d.nid < 0 ? Math.min(nid, d.nid) : nid;
+      for (const o of [...dn, ...dw, ...dq])
+        if (o && Number.isFinite(o.id) && o.id < 0)
+          low = Math.min(low, o.id - 1);
+      nid = low;
+      if (dn.length || dw.length || dq.length)
+        toast("restored unsaved changes", 15000, {
+          label: "discard",
+          fn: () => reset(),
+        });
     }
   } catch (e) {}
   draftLoaded = 1;

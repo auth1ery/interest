@@ -76,9 +76,13 @@ async function eliLoad() {
   try {
     c = await KV.get("eli");
   } catch (e) {}
-  if (c && c.l && Date.now() - c.t < 6048e5) return (ELI.list = c.l);
+  if (c && Array.isArray(c.l) && Date.now() - c.t < 6048e5)
+    return (ELI.list = c.l);
   const j = await (
-    await fetch("https://osmlab.github.io/editor-layer-index/imagery.geojson")
+    await fetch(
+      "https://osmlab.github.io/editor-layer-index/imagery.geojson",
+      fetchTimeout(20000),
+    )
   ).json();
   const l = [];
   for (const f of j.features) {
@@ -110,7 +114,9 @@ function eliPick(l) {
   SRC.custom.u = l.u;
   SRC.custom.n = l.n;
   SRC.custom.a = l.a;
-  localStorage.setItem("cu", l.u);
+  try {
+    localStorage.setItem("cu", l.u);
+  } catch (e) {}
   cuRemember(l.u);
   for (const k of [...tc.keys()]) if (k.startsWith("custom/")) tcEvict(k);
   src = "custom";

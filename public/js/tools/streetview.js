@@ -50,7 +50,7 @@ async function svLoad(lat, lon, r) {
       "&fields=id,sequence,captured_at,compass_angle,computed_compass_angle,computed_geometry,geometry,thumb_1024_url&limit=300&bbox=" +
       [lon - d, lat - d, lon + d, lat + d].map((n) => n.toFixed(6)).join(",");
   try {
-    const res = await fetch(u);
+    const res = await fetch(u, fetchTimeout(20000));
     if (!res.ok)
       throw new Error(
         res.status == 401 || res.status == 400

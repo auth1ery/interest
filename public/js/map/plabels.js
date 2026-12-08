@@ -217,6 +217,16 @@ function plDecode(buf, z, tx, ty) {
   return out;
 }
 
+// the backoff timer belongs to one tile. when it fires, clear the timer flag
+// before refreshing so that tile can be requested again; without that, the
+// retry would either never run or be skipped forever by plRefresh.
+function plRetry(k) {
+  const f = PLFAIL.get(k);
+  if (!f) return;
+  f.tm = 0;
+  plRefresh();
+}
+
 function plPump() {
   while (PLACT < 4 && PLQ.length) {
     const k = PLQ.shift(),
@@ -261,7 +271,7 @@ async function plLoad(k, z, x, y) {
     if (f && f.tm) clearTimeout(f.tm);
     PLT.delete(k);
     const wait = Math.min(300000, 15000 * (n + 1));
-    PLFAIL.set(k, { n: n + 1, tm: setTimeout(plRefresh, wait) });
+    PLFAIL.set(k, { n: n + 1, tm: setTimeout(() => plRetry(k), wait) });
     if (PLFAIL.size > 400) {
       const [old, v] = PLFAIL.entries().next().value;
       clearTimeout(v.tm);
@@ -308,7 +318,9 @@ function plRefresh() {
   for (let x = tx0; x <= tx1; x++)
     for (let y = ty0; y <= ty1; y++) {
       const k = tz + "/" + x + "/" + y;
-      if (PLT.has(k) || PLPEND.has(k)) continue;
+      // an active failure timer is the retry. panning used to ignore the
+      // backoff and refetch every failed tile on every refresh.
+      if (PLT.has(k) || PLPEND.has(k) || (PLFAIL.get(k) || {}).tm) continue;
       PLPEND.add(k);
       PLQ.push(k);
     }

@@ -50,7 +50,8 @@ const mlkey = () => "ml:" + (user || ""),
 
 const mlget = (k) => {
   try {
-    return JSON.parse(localStorage.getItem(k) || "{}");
+    const r = JSON.parse(localStorage.getItem(k) || "{}");
+    return r && typeof r == "object" && !Array.isArray(r) ? r : {};
   } catch (e) {
     return {};
   }
@@ -147,6 +148,7 @@ const mlpage = async (at) => {
       "/changesets.json?limit=100&display_name=" +
         encodeURIComponent(user) +
         (at ? "&time=2000-01-01," + at : ""),
+      { timeout: 30000 },
     )
   ).json();
   return j.changesets || [];
@@ -200,7 +202,11 @@ async function mldisc(st) {
   for (const id of pick) {
     try {
       const d = await (
-        await call("GET", "/changeset/" + id + ".json?include_discussion=true")
+        await call(
+          "GET",
+          "/changeset/" + id + ".json?include_discussion=true",
+          { timeout: 30000 },
+        )
       ).json();
       cache[id] = {
         n: st.d[id].n,
@@ -237,6 +243,7 @@ async function mlLoad() {
         "GET",
         "/notes/search.json?closed=-1&limit=50&sort=updated_at&order=newest&display_name=" +
           encodeURIComponent(user),
+        { timeout: 30000 },
       )
     ).json();
     for (const f of n.features || []) {

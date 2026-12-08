@@ -28,13 +28,18 @@ const DSUI = {
 
 const dsSaved = () => {
   try {
-    return JSON.parse(localStorage.getItem("dss") || "[]");
+    const r = JSON.parse(localStorage.getItem("dss") || "[]");
+    return Array.isArray(r) ? r : [];
   } catch (e) {
     return [];
   }
 };
 
-const dsPut = (a) => localStorage.setItem("dss", JSON.stringify(a));
+const dsPut = (a) => {
+  try {
+    localStorage.setItem("dss", JSON.stringify(a));
+  } catch (e) {}
+};
 
 const dsFor = (c) =>
   ((c.match(/^\s*--@for\s+(\w+)/m) || [])[1] || "").toLowerCase();
@@ -44,10 +49,16 @@ const dsMut =
 
 function dsCode(c) {
   DSUI.code = c;
-  localStorage.setItem("dsd", c);
+  try {
+    localStorage.setItem("dsd", c);
+  } catch (e) {}
 }
 
 function dsRunUI(code) {
+  if (upBusy) {
+    msg("upload in progress");
+    return;
+  }
   DSUI.out = dsExec(code);
   const o = DSUI.out;
   msg(

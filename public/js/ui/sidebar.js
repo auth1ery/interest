@@ -123,7 +123,9 @@ function rsave(d, back) {
     value: cmt,
     oninput: () => {
       cmt = cm.value;
-      localStorage.setItem("cm", cmt);
+      try {
+        localStorage.setItem("cm", cmt);
+      } catch (e) {}
     },
   });
   cm.setAttribute("list", "cml");
@@ -133,7 +135,9 @@ function rsave(d, back) {
     onclick: () => {
       cmt = suggestComment();
       cm.value = cmt;
-      localStorage.setItem("cm", cmt);
+      try {
+        localStorage.setItem("cm", cmt);
+      } catch (e) {}
     },
   });
   const sr = el("input", {
@@ -142,7 +146,9 @@ function rsave(d, back) {
     value: srcv,
     oninput: () => {
       srcv = sr.value;
-      localStorage.setItem("sv", srcv);
+      try {
+        localStorage.setItem("sv", srcv);
+      } catch (e) {}
     },
   });
   const n = P.c + P.m + P.d;
@@ -182,12 +188,19 @@ function rsave(d, back) {
   rdiff(d);
   d.append(
     el("br"),
-    el("button", { id: "upb", textContent: "upload", onclick: upload }),
+    el("button", {
+      id: "upb",
+      textContent: upBusy ? "uploading..." : "upload",
+      disabled: !!upBusy,
+      onclick: upload,
+    }),
     el("button", { textContent: "download .osc", onclick: exportOsc }),
     el("button", {
       textContent: "discard",
+      disabled: !!upBusy,
       onclick: () => {
-        if (confirm("discard all changes?")) reset();
+        if (upBusy || !confirm("discard all changes?")) return;
+        reset();
       },
     }),
   );

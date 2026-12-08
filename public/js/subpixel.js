@@ -54,14 +54,18 @@ if (lpk) {
   lpk.checked = LP;
   lpk.onchange = () => {
     LP = lpk.checked;
-    localStorage.setItem("lp", LP ? "1" : "0");
+    try {
+      localStorage.setItem("lp", LP ? "1" : "0");
+    } catch (e) {}
     draw();
   };
 }
 
 function lpToggle() {
   LP = !LP;
-  localStorage.setItem("lp", LP ? "1" : "0");
+  try {
+    localStorage.setItem("lp", LP ? "1" : "0");
+  } catch (e) {}
   const e = $("lp");
   if (e) e.checked = LP;
   msg("loupe: " + (LP ? "on" : "off"), true);

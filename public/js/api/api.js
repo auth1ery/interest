@@ -74,6 +74,9 @@ function pump() {
       .then(() => {
         ok = 1;
         failCount = 0;
+        // one cell got through, so the network is working again: do not make
+        // the cells still queued wait out a backoff for a failure that is over
+        hold = 0;
       })
       .catch((x) => {
         done.delete(j.key);
@@ -85,18 +88,13 @@ function pump() {
           on = typeof navigator === "undefined" || navigator.onLine;
         hold = Date.now() + wait;
         msg("load failed: " + x.message, true);
-        if (on && failCount <= 4) {
+        // keep retrying on the capped backoff even after many failures. a
+        // long outage used to stop automatic retries for good, leaving the
+        // map blank until the user happened to pan or click retry.
+        if (on) {
           clearTimeout(retryT);
           retryT = setTimeout(refresh, wait + 100);
-        } else if (on)
-          toast("could not load map data", 15000, {
-            label: "retry",
-            fn: () => {
-              failCount = 0;
-              hold = 0;
-              refresh();
-            },
-          });
+        }
       })
       .finally(() => {
         act--;
@@ -128,7 +126,17 @@ function doRefresh() {
   hashSync();
   if (dcount > 60 || nodes.size > 20000 || ways.size > 4000) {
     pruneData();
-    if (!pending() && nodes.size > 60000) wipe();
+    // never wipe the map out from under an in-progress line, shape, move or
+    // drag. wipe() clears the object maps, so a draft that still points at
+    // those ids would create ways referencing nodes that no longer exist.
+    const busy =
+      draft.length ||
+      (typeof SHP != "undefined" && SHP.length) ||
+      (typeof lasso != "undefined" && lasso) ||
+      ptr.size ||
+      drag ||
+      moveObj;
+    if (!pending() && nodes.size > 60000 && !busy) wipe();
   }
   const m = [];
   if (L.d) {
@@ -438,6 +446,14 @@ function pruneData() {
     if (p.n) keepN.add(p.n);
     if (p.w) keepW.add(p.w);
   }
+  // a rect/circle in progress is not in draft yet, but it can be snapped to
+  // existing nodes. pruning one of those away made finish() write a way that
+  // referenced a deleted node.
+  if (typeof SHP != "undefined")
+    for (const p of SHP) {
+      if (p.n) keepN.add(p.n);
+      if (p.w) keepW.add(p.w);
+    }
   if (draft.cont && draft.cont.w) keepW.add(draft.cont.w.id);
   for (const stack of [hist, redoS])
     for (const entry of stack)

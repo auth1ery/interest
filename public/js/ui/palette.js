@@ -22,7 +22,8 @@ const PAL = { box: null, inp: null, list: null, items: [], i: 0, on: 0 };
 
 const palRecent = () => {
   try {
-    return JSON.parse(localStorage.getItem("pr") || "[]");
+    const r = JSON.parse(localStorage.getItem("pr") || "[]");
+    return Array.isArray(r) ? r : [];
   } catch (e) {
     return [];
   }
@@ -211,7 +212,10 @@ function palRun(cmd) {
   if (!cmd) return;
   const rc = palRecent().filter((n) => n != cmd.n);
   rc.unshift(cmd.n);
-  localStorage.setItem("pr", JSON.stringify(rc.slice(0, 8)));
+  // never let remembering a command stop the command itself
+  try {
+    localStorage.setItem("pr", JSON.stringify(rc.slice(0, 8)));
+  } catch (e) {}
   palClose();
   setTimeout(cmd.f, 0);
 }

@@ -145,7 +145,7 @@ function revertDone() {
 let rvBusy = 0;
 
 async function revert(k, id) {
-  if (rvBusy) return;
+  if (rvBusy || upBusy) return;
   rvBusy = 1;
   try {
     let chk = revertWhy(k, id);

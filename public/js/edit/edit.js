@@ -179,6 +179,10 @@ function select(t, id, o, at) {
 }
 
 const need = () => {
+  if (upBusy) {
+    msg("upload in progress");
+    return 0;
+  }
   if (!tok) {
     msg("login to edit");
     // on a phone the status line is easy to miss: open the menu, it has login
@@ -230,7 +234,11 @@ async function resolveConflict(text) {
   if (!o) return false;
   let j;
   try {
-    j = await (await call("GET", "/" + type + "/" + id + ".json")).json();
+    j = await (
+      await call("GET", "/" + type + "/" + id + ".json", {
+        timeout: LOAD_TIMEOUT,
+      })
+    ).json();
   } catch (e) {
     return false;
   }
@@ -312,6 +320,10 @@ function touch(o) {
 }
 
 function undo() {
+  if (upBusy) {
+    msg("upload in progress");
+    return;
+  }
   if (draft.length) {
     draft.pop();
     // an empty draft has nothing left to continue from: leaving cont set made
@@ -332,6 +344,10 @@ function undo() {
 }
 
 function redo() {
+  if (upBusy) {
+    msg("upload in progress");
+    return;
+  }
   const a = redoS.pop();
   if (!a) {
     msg("nothing to redo");
@@ -645,16 +661,23 @@ function finish(closed) {
     msg("the line you were continuing is gone");
     return;
   }
-  const ids = pts.map((p) => p.n || nid--),
+  // a draft can outlive a node it was snapped to (an old draft, a reload, a
+  // prune). keep the way valid by placing a fresh node at the same spot
+  // instead of writing a reference to an object that is no longer there.
+  const alive = (p) => {
+      const n = p.n && nodes.get(p.n);
+      return !!n && n.st != 3;
+    },
+    ids = pts.map((p) => (alive(p) ? p.n : nid--)),
     wid = cont ? cont.w.id : nid--,
     sl = [["w", wid]];
   pts.forEach((p, i) => {
-    if (!p.n) sl.push(["n", ids[i]]);
+    if (!alive(p)) sl.push(["n", ids[i]]);
     if (p.w) sl.push(["w", p.w]);
   });
   snap(sl);
   pts.forEach((p, i) => {
-    if (p.n) return;
+    if (alive(p)) return;
     const n = mk(p.x, p.y, ids[i]);
     nodes.set(n.id, n);
     if (p.w) {

@@ -392,7 +392,9 @@ function autoSync() {
 
 function autoToggle() {
   AUTO.en = !AUTO.en;
-  localStorage.setItem("ac", AUTO.en ? "1" : "0");
+  try {
+    localStorage.setItem("ac", AUTO.en ? "1" : "0");
+  } catch (e) {}
   autoClear();
   msg("autocomplete " + (AUTO.en ? "on" : "off"));
 }

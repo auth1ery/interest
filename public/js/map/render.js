@@ -43,6 +43,11 @@ let tileRetryT = 0;
 // heals after a short outage without hammering the server for a broken url.
 const tileWait = (errN) => 4000 * Math.pow(2, Math.min((errN || 1) - 1, 7));
 
+// an image request that connects but never answers has no error event, so it
+// used to leave that tile blank forever. time it out and feed it into the
+// normal failure/backoff path.
+const TILE_TIMEOUT = 30000;
+
 // one timer serves every failed tile. a tile that errored later than the one
 // that set the timer is still inside its own backoff and would otherwise stay
 // blank forever with no timer left, so run the timer again for the next one.
@@ -69,6 +74,7 @@ function tcEvict(k) {
   const t = tc.get(k);
   if (!t) return;
   t.onload = t.onerror = null;
+  clearTimeout(t.to);
   if (t.ld === 0) t.src = "";
   tc.delete(k);
 }
@@ -131,7 +137,9 @@ $("rt").checked = RET;
 
 $("rt").onchange = (e) => {
   RET = e.target.checked;
-  localStorage.setItem("ret", RET ? "1" : "0");
+  try {
+    localStorage.setItem("ret", RET ? "1" : "0");
+  } catch (e) {}
   draw();
 };
 
@@ -139,7 +147,9 @@ $("lsz").value = LSZ;
 
 $("lsz").oninput = (e) => {
   LSZ = +e.target.value;
-  localStorage.setItem("lsz", LSZ);
+  try {
+    localStorage.setItem("lsz", LSZ);
+  } catch (e) {}
   twCache.clear();
   draw();
 };
@@ -148,7 +158,9 @@ $("lwm").value = Math.round(LWM * 100);
 
 $("lwm").oninput = (e) => {
   LWM = e.target.value / 100;
-  localStorage.setItem("lwm", LWM);
+  try {
+    localStorage.setItem("lwm", LWM);
+  } catch (e) {}
   draw();
 };
 
@@ -174,13 +186,16 @@ function tile(z, x, y, s = src) {
   if (SRC[s].cors) t.crossOrigin = "anonymous";
   t.ld = 0;
   t.et = 0;
+  t.to = 0;
   t.errN = errN;
   t.onload = () => {
+    clearTimeout(t.to);
     t.ld = 1;
     t.errN = 0;
     draw();
   };
   t.onerror = () => {
+    clearTimeout(t.to);
     t.ld = -1;
     t.et = Date.now();
     t.errN = (t.errN || 0) + 1;
@@ -188,6 +203,20 @@ function tile(z, x, y, s = src) {
       tileRetrySoon(tileWait(t.errN) + 100);
     }
   };
+  t.to = setTimeout(() => {
+    if (t.ld !== 0) return;
+    t.onload = t.onerror = null;
+    try {
+      t.src = "";
+    } catch (e) {}
+    t.ld = -1;
+    t.et = Date.now();
+    t.errN = (t.errN || 0) + 1;
+    if (typeof navigator === "undefined" || navigator.onLine) {
+      tileRetrySoon(tileWait(t.errN) + 100);
+    }
+    draw();
+  }, TILE_TIMEOUT);
   t.src = tileUrl(z, x, y, s);
   tc.set(k, t);
   while (tc.size > tcMax()) tcEvict(tc.keys().next().value);
@@ -581,6 +610,9 @@ function giRemoveWay(w) {
     if (!a) continue;
     const i = a.indexOf(w.id);
     if (i >= 0) a.splice(i, 1);
+    // dragging ways through the grid used to leave an empty array in every
+    // cell they had ever touched, which adds up over a long editing session
+    if (!a.length) giWays.delete(k);
   }
 }
 
@@ -598,6 +630,7 @@ function giRefreshNode(n) {
     if (a) {
       const i = a.indexOf(n.id);
       if (i >= 0) a.splice(i, 1);
+      if (!a.length) giNodes.delete(old);
     }
   }
   giAddNode(n);

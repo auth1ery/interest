@@ -55,19 +55,24 @@ const acts = {
   gps: locate,
   pane: (a) => pane(a || ""),
   theme: () => {
-    const s = localStorage.getItem("th"),
-      sys = mq.matches ? "d" : "l",
-      opp = sys == "d" ? "l" : "d";
-    if (!s) localStorage.setItem("th", opp);
-    else if (s == opp) localStorage.setItem("th", sys);
-    else localStorage.removeItem("th");
+    let s = null;
+    try {
+      s = localStorage.getItem("th");
+      const sys = mq.matches ? "d" : "l",
+        opp = sys == "d" ? "l" : "d";
+      if (!s) localStorage.setItem("th", opp);
+      else if (s == opp) localStorage.setItem("th", sys);
+      else localStorage.removeItem("th");
+      s = localStorage.getItem("th");
+    } catch (e) {}
     theme();
-    const t = localStorage.getItem("th");
-    msg("theme: " + (t ? (t == "d" ? "dark" : "light") : "auto"), true);
+    msg("theme: " + (s ? (s == "d" ? "dark" : "light") : "auto"), true);
   },
   units: () => {
     UNITS = UNITS == "m" ? "i" : "m";
-    localStorage.setItem("ut", UNITS);
+    try {
+      localStorage.setItem("ut", UNITS);
+    } catch (e) {}
     msg("units: " + (UNITS == "m" ? "metric" : "imperial"), true);
     draw();
     rsel();
@@ -141,7 +146,12 @@ $("ld").onchange = (e) => {
 
 $("ln").onchange = (e) => {
   L.n = e.target.checked ? 1 : 0;
-  if (!L.n) notes.clear();
+  if (!L.n) {
+    notes.clear();
+    // a request that started before the layer was turned off must not put
+    // its notes back when it finally answers
+    nt++;
+  }
   draw();
   refresh();
 };

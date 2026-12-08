@@ -30,7 +30,7 @@ function taginfo(path, p) {
     new URLSearchParams(p);
   let r = tiCache.get(u);
   if (!r) {
-    r = fetch(u)
+    r = fetch(u, fetchTimeout(12000))
       .then((x) => {
         if (!x.ok) throw new Error(x.status);
         return x.json();
