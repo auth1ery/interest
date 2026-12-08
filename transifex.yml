@@ -1,0 +1,6 @@
+git:
+  filters:
+    - filter_type: file
+      file_format: KEYVALUEJSON
+      source_file: public/locales/en.json
+      translation_files_expression: 'public/locales/<lang>.json'
