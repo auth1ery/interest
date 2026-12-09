@@ -1044,7 +1044,7 @@ function tutPutBack() {
   notes.clear();
   s.notes.forEach((v, k) => notes.set(k, v));
   DIFF.base.clear();
-  s.diff.forEach((v, k) => DIFF.base.set(k, v));
+  s.diff.forEach((v, k) => baseSet(k, v));
   hist.length = 0;
   hist.push(...s.hist);
   redoS.length = 0;

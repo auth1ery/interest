@@ -83,7 +83,7 @@ async function rvBase(k, o) {
     try {
       await fetchBase(k, o);
     } catch (e) {
-      DIFF.base.set(k + o.id, false);
+      baseSet(k + o.id, false);
     }
     b = DIFF.base.get(k + o.id);
   }

@@ -175,7 +175,7 @@ PANELS.push({
             try {
               await fetchBase(sel.t, o);
             } catch (e) {
-              DIFF.base.set(sel.t + o.id, false);
+              baseSet(sel.t + o.id, false);
             }
             rsel();
           },

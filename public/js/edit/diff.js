@@ -20,6 +20,22 @@
 
 const DIFF = { base: new Map(), on: 0, busy: 0 };
 
+// a base snapshot is kept so a change can be reviewed and reverted. one is
+// taken for every object edited, so a long session that never uploads would
+// keep growing it forever; past the cap the oldest are dropped. a missing base
+// is a normal state, not an error: objDiff() reports it as unknown and gets it
+// back through diffPrefetch() or rvBase().
+const DMAX = 4000;
+
+function baseSet(key, v) {
+  DIFF.base.set(key, v);
+  if (DIFF.base.size <= DMAX) return;
+  for (const k of DIFF.base.keys()) {
+    if (DIFF.base.size <= DMAX) break;
+    DIFF.base.delete(k);
+  }
+}
+
 const KIND = { n: "node", w: "way", r: "relation" };
 
 const ownp = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
@@ -28,8 +44,8 @@ function baseOf(k, id) {
   const key = k + id;
   if (DIFF.base.has(key)) return;
   const o = store(k).get(id);
-  if (!o || o.st == 2) DIFF.base.set(key, null);
-  else if (!o.st) DIFF.base.set(key, cp(o));
+  if (!o || o.st == 2) baseSet(key, null);
+  else if (!o.st) baseSet(key, cp(o));
 }
 
 async function fetchBase(k, o) {
@@ -51,7 +67,7 @@ async function fetchBase(k, o) {
       ref: m.ref,
       role: m.role || "",
     }));
-  DIFF.base.set(k + o.id, b);
+  baseSet(k + o.id, b);
 }
 
 function tagDiff(a, b) {
@@ -177,7 +193,7 @@ async function diffPrefetch(rows) {
       try {
         await fetchBase(r.k, r.o);
       } catch (e) {
-        DIFF.base.set(r.k + r.o.id, false);
+        baseSet(r.k + r.o.id, false);
       }
     }
   } finally {

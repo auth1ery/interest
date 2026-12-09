@@ -104,10 +104,13 @@ async function ovRun(q) {
   q = q.replace(/\{\{bbox\}\}/g, ovBbox());
   const s = $("ovs"),
     ac = new AbortController(),
-    t = setTimeout(() => ac.abort(), 35000);
+    // not "t": that name is the translation function used below, and the
+    // timer shadowed it, so every run threw before the request was made and
+    // left OV.busy set, which disabled the tool until a reload.
+    to = setTimeout(() => ac.abort(), 35000);
   OV.busy = 1;
-  s.textContent = t("overpass.running");
   try {
+    if (s) s.textContent = t("overpass.running");
     const r = await fetch(OV.url, {
       method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded" },
@@ -127,7 +130,7 @@ async function ovRun(q) {
     const els = j.elements || [];
     if (els.length > 20000)
       throw new Error(t("overpass.toomany", { n: els.length }));
-    s.textContent = t("overpass.elements", { n: els.length });
+    if (s) s.textContent = t("overpass.elements", { n: els.length });
     const out = ovLayer(els);
     if (!out.lines.length && !out.pts.length) {
       msg(t("overpass.no_results"));
@@ -135,14 +138,14 @@ async function ovRun(q) {
     }
     addLines(out, t("overpass.name", { n: els.length }), true);
   } catch (e) {
-    s.textContent = "";
+    if (s) s.textContent = "";
     msg(
       t("overpass.failed", {
         msg: e.name == "AbortError" ? t("api.timed_out") : e.message,
       }),
     );
   } finally {
-    clearTimeout(t);
+    clearTimeout(to);
     OV.busy = 0;
   }
 }
