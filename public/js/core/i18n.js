@@ -18,7 +18,7 @@
 
 // i18n.js - translations: loading, lookup, language switching
 
-const I18N_SUPPORTED = ["en", "fr", "ja"];
+const I18N_SUPPORTED = ["en", "es", "fr", "ja", "ru"];
 
 let i18nStrings = {},
   i18nFallback = {},

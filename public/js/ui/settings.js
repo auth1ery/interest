@@ -617,8 +617,10 @@ function rsettings() {
       i18nLang,
       [
         ["en", "english"],
+        ["es", "español"],
         ["fr", "français"],
         ["ja", "日本語"],
+        ["ru", "русский"],
       ],
       (v) => setLang(v),
     ),

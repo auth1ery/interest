@@ -35,8 +35,10 @@ self.addEventListener("install", (e) => {
       await cache.put("/", res);
       const urls = new Set([
         "/locales/en.json",
+        "/locales/es.json",
         "/locales/fr.json",
         "/locales/ja.json",
+        "/locales/ru.json",
         "/js/core/i18n.js",
         "/manifest.webmanifest",
         "/icons/icon-192.png",
