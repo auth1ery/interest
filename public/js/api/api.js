@@ -20,6 +20,10 @@
 
 let zsBase = "",
   loadErr = "";
+// object counts right after the last prune, so a dataset that is simply dense
+// is not pruned again on every refresh
+let pruneN = 0,
+  pruneW = 0;
 
 // pump only runs three loads at a time, so a request that never settles would
 // stop all map loading until a page reload. generous enough for a dense z16
@@ -129,7 +133,16 @@ function doRefresh() {
   jq.forEach((j) => done.delete(j.key));
   jq.length = 0;
   hashSync();
-  if (dcount > 60 || nodes.size > 20000 || ways.size > 4000) {
+  // pruning throws the spatial index and every bbox away (BV++), so it is not
+  // free. a dense view can hold more than the flat limits on its own, and then
+  // the old condition pruned on every single refresh, rebuilding the index and
+  // reloading the screen each time. keep the flat limits for the first prune
+  // and afterwards only prune once the working set really has grown.
+  if (
+    dcount > 60 ||
+    (nodes.size > 20000 && (!pruneN || nodes.size > pruneN * 1.35 + 2000)) ||
+    (ways.size > 4000 && (!pruneW || ways.size > pruneW * 1.35 + 400))
+  ) {
     pruneData();
     // never wipe the map out from under an in-progress line, shape, move or
     // drag. wipe() clears the object maps, so a draft that still points at
@@ -300,6 +313,10 @@ const trkJob = (z, x, y) => ({
     const k = "t" + z + "/" + x + "/" + y,
       b = bb(z, x, y),
       a = [];
+    let bx0 = 9,
+      by0 = 9,
+      bx1 = -9,
+      by1 = -9;
     for (let p = 0; p < 2; p++) {
       const t = new DOMParser()
         .parseFromString(
@@ -310,11 +327,22 @@ const trkJob = (z, x, y) => ({
           "text/xml",
         )
         .getElementsByTagName("trkpt");
-      for (let i = 0; i < t.length; i++)
-        a.push(X(+t[i].getAttribute("lon")), Y(+t[i].getAttribute("lat")));
+      for (let i = 0; i < t.length; i++) {
+        const px = X(+t[i].getAttribute("lon")),
+          py = Y(+t[i].getAttribute("lat"));
+        a.push(px, py);
+        if (px < bx0) bx0 = px;
+        if (px > bx1) bx1 = px;
+        if (py < by0) by0 = py;
+        if (py > by1) by1 = py;
+      }
       if (t.length < 5000) break;
     }
-    trk.set(k, Float64Array.from(a));
+    const pts = Float64Array.from(a);
+    // bounds let the renderer skip a whole trace that is off screen instead of
+    // testing every one of its points against the viewport on every frame.
+    pts.bb = [bx0, by0, bx1, by1];
+    trk.set(k, pts);
     if (trk.size > 80) {
       const o = trk.keys().next().value;
       trk.delete(o);
@@ -410,6 +438,7 @@ addEventListener("hashchange", () => {
 });
 
 function wipe() {
+  pruneN = pruneW = 0;
   nodes.clear();
   ways.clear();
   rel.clear();
@@ -431,20 +460,43 @@ function wipe() {
 
 function pruneData() {
   const S = SC(),
-    hw = Math.max(CW / S, 1 / 16384) * 1.5,
-    hh = Math.max(CH / S, 1 / 16384) * 1.5,
-    kx0 = V.x - hw,
-    kx1 = V.x + hw,
-    ky0 = V.y - hh,
-    ky1 = V.y + hh,
+    vis = cells(16, 20),
+    keepK = new Set(), // "d" keys of the cells that stay loaded
     keepN = new Set(),
     keepW = new Set(),
     keepR = new Set(),
-    markRef = (k, id) => {
-      if (k == "n") keepN.add(id);
-      else if (k == "w") keepW.add(id);
-      else if (k == "r") keepR.add(id);
-    };
+    hw = Math.max(CW / S, 1 / 16384) * 1.5,
+    hh = Math.max(CH / S, 1 / 16384) * 1.5;
+  // the kept area always covers the viewport plus half a screen on each side,
+  // but it is also widened to whole kept cells: leaving cells marked as loaded
+  // while pruning part of their contents would leave holes that never refill.
+  let kx0 = V.x - hw,
+    kx1 = V.x + hw,
+    ky0 = V.y - hh,
+    ky1 = V.y + hh;
+  if (vis && vis.length) {
+    const n16 = 1 << 16;
+    let x0 = Infinity,
+      y0 = Infinity,
+      x1 = -Infinity,
+      y1 = -Infinity;
+    for (const [x, y] of vis) {
+      keepK.add("d16/" + x + "/" + y);
+      if (x < x0) x0 = x;
+      if (x > x1) x1 = x;
+      if (y < y0) y0 = y;
+      if (y > y1) y1 = y;
+    }
+    kx0 = Math.min(kx0, x0 / n16);
+    kx1 = Math.max(kx1, (x1 + 1) / n16);
+    ky0 = Math.min(ky0, y0 / n16);
+    ky1 = Math.max(ky1, (y1 + 1) / n16);
+  }
+  const markRef = (k, id) => {
+    if (k == "n") keepN.add(id);
+    else if (k == "w") keepW.add(id);
+    else if (k == "r") keepR.add(id);
+  };
   if (sel && sel.t != "o") markRef(sel.t, sel.id);
   for (const k of MS) markRef(k[0], +k.slice(1));
   for (const p of draft) {
@@ -534,8 +586,14 @@ function pruneData() {
       DIFF.base.delete("r" + id);
     }
   });
-  for (const k of [...done]) if (k[0] == "d") done.delete(k);
+  // cells whose contents are all still here keep their done marks, so the
+  // refresh that follows the prune does not refetch the whole screen. clearing
+  // every data cell made every prune reload the map under the user.
+  for (const k of [...done])
+    if (k[0] == "d" && !keepK.has(k)) done.delete(k);
   dcount = 0;
+  pruneN = nodes.size;
+  pruneW = ways.size;
   BV++;
   RV++;
   rebuildRel();

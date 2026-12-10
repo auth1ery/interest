@@ -53,6 +53,14 @@ function xing(a, b, c2, d) {
   return [a.x + t * r1x, a.y + t * r1y];
 }
 
+// cell keys are packed into one number instead of "x:y" strings: the crossing
+// and duplicate grids hash hundreds of thousands of lookups per run, and every
+// string key there is an allocation. even a packing collision would only put
+// two unrelated cells in one bucket, where the caller's own bbox/distance test
+// still rejects the pair, so results are the same as with strings.
+const VK = 4194304, // 2^22, wider than any cell coordinate can get
+  vkey = (x, y) => x * VK + y;
+
 function cellsOf(a, b, cell) {
   const fx0 = a.x / cell,
     fy0 = a.y / cell,
@@ -62,7 +70,7 @@ function cellsOf(a, b, cell) {
     cy = Math.floor(fy0);
   const ex = Math.floor(fx1),
     ey = Math.floor(fy1);
-  if (cx === ex && cy === ey) return [cx + ":" + cy];
+  if (cx === ex && cy === ey) return [vkey(cx, cy)];
   if (Math.abs(ex - cx) + Math.abs(ey - cy) > 256) return null;
   if (Math.abs(ex - cx) <= 1 || Math.abs(ey - cy) <= 1) {
     const x0 = Math.min(cx, ex),
@@ -71,7 +79,7 @@ function cellsOf(a, b, cell) {
       y1 = Math.max(cy, ey),
       r = [];
     for (let x = x0; x <= x1; x++)
-      for (let y = y0; y <= y1; y++) r.push(x + ":" + y);
+      for (let y = y0; y <= y1; y++) r.push(vkey(x, y));
     return r;
   }
   const dx = fx1 - fx0,
@@ -82,11 +90,11 @@ function cellsOf(a, b, cell) {
     tdy = Math.abs(1 / dy);
   let tmx = (dx > 0 ? cx + 1 - fx0 : fx0 - cx) * tdx,
     tmy = (dy > 0 ? cy + 1 - fy0 : fy0 - cy) * tdy;
-  const r = [cx + ":" + cy];
+  const r = [vkey(cx, cy)];
   let steps = 0;
   while ((cx !== ex || cy !== ey) && steps++ < 1024) {
     if (Math.abs(tmx - tmy) < 1e-9) {
-      r.push(cx + sx + ":" + cy, cx + ":" + (cy + sy));
+      r.push(vkey(cx + sx, cy), vkey(cx, cy + sy));
       tmx += tdx;
       tmy += tdy;
       cx += sx;
@@ -98,7 +106,7 @@ function cellsOf(a, b, cell) {
       tmy += tdy;
       cy += sy;
     }
-    r.push(cx + ":" + cy);
+    r.push(vkey(cx, cy));
   }
   // running out of steps means the walk stopped somewhere in the middle: the
   // list is incomplete, so call it unwalkable and let the caller compare the
@@ -293,9 +301,17 @@ function validate(all) {
     longSegs = [],
     edSegs = [],
     use = new Map();
-  ws.forEach((w) =>
-    new Set(w.n).forEach((i) => use.set(i, (use.get(i) || 0) + 1)),
-  );
+  // one scratch set for the whole pass: a fresh Set per way is an allocation
+  // per way, and ways normally repeat no node at all
+  const dedupe = new Set();
+  ws.forEach((w) => {
+    dedupe.clear();
+    for (const i of w.n) {
+      if (dedupe.has(i)) continue;
+      dedupe.add(i);
+      use.set(i, (use.get(i) || 0) + 1);
+    }
+  });
   const hasEdW = all || ws.some((w) => lcls(w) && isEd(w));
   if (hasEdW) {
     for (const w of ws) {
@@ -320,9 +336,13 @@ function validate(all) {
       }
     }
     const seen = new Set(),
+      // pair identity as a number: the string form allocated for every pair the
+      // grid hands over, which is most of the cost of a check over a dense
+      // area. (i1,i2) -> i1*n+i2 is unique for indices below n.
+      sbase = segs.length + 1,
       checkPair = (i1, i2) => {
         if (out.length >= CAP) return;
-        const key = i1 < i2 ? i1 + "|" + i2 : i2 + "|" + i1;
+        const key = i1 < i2 ? i1 * sbase + i2 : i2 * sbase + i1;
         if (seen.has(key)) return;
         seen.add(key);
         const s1 = segs[i1],
@@ -423,7 +443,7 @@ function validate(all) {
         };
         for (let x = cx - 1; x <= cx + 1; x++)
           for (let y = cy - 1; y <= cy + 1; y++)
-            for (const si of grid.get(x + ":" + y) || []) testSeg(si);
+            for (const si of grid.get(vkey(x, y)) || []) testSeg(si);
         for (const si of longSegs) testSeg(si);
         if (best)
           out.push({
@@ -488,34 +508,45 @@ function validate(all) {
     dk = new Map(), // floor cell -> clusters whose first node sits in it
     dcls = [],
     usedN = new Set();
-  ws.forEach((w) => w.n.forEach((i) => usedN.add(i)));
+  // a cluster is only reported when one of its nodes is part of the upload,
+  // so with no edited node at all the whole scan below cannot produce anything.
+  // the quick pass that finds that out is a plain compare per node.
+  let needDup = !!all;
+  if (!needDup)
+    for (const n of nodes.values())
+      if (n.st && n.st != 3) {
+        needDup = 1;
+        break;
+      }
+  if (needDup) ws.forEach((w) => w.n.forEach((i) => usedN.add(i)));
   // floor cells plus a distance test: rounding to one cell missed pairs that
   // sat a few centimetres apart on opposite sides of a cell boundary
-  nodes.forEach((n) => {
-    if (n.st == 3 || !(usedN.has(n.id) || has(n.t))) return;
-    const cx = Math.floor(n.x / dc),
-      cy = Math.floor(n.y / dc);
-    let cl = null;
-    for (let x = cx - 1; x <= cx + 1 && !cl; x++)
-      for (let y = cy - 1; y <= cy + 1 && !cl; y++) {
-        const l = dk.get(x + ":" + y);
-        if (!l) continue;
-        for (const c of l)
-          if ((c[0].x - n.x) ** 2 + (c[0].y - n.y) ** 2 <= dc2) {
-            cl = c;
-            break;
-          }
+  if (needDup)
+    nodes.forEach((n) => {
+      if (n.st == 3 || !(usedN.has(n.id) || has(n.t))) return;
+      const cx = Math.floor(n.x / dc),
+        cy = Math.floor(n.y / dc);
+      let cl = null;
+      for (let x = cx - 1; x <= cx + 1 && !cl; x++)
+        for (let y = cy - 1; y <= cy + 1 && !cl; y++) {
+          const l = dk.get(vkey(x, y));
+          if (!l) continue;
+          for (const c of l)
+            if ((c[0].x - n.x) ** 2 + (c[0].y - n.y) ** 2 <= dc2) {
+              cl = c;
+              break;
+            }
+        }
+      if (cl) cl.push(n);
+      else {
+        cl = [n];
+        dcls.push(cl);
+        const k = vkey(cx, cy),
+          l = dk.get(k);
+        if (l) l.push(cl);
+        else dk.set(k, [cl]);
       }
-    if (cl) cl.push(n);
-    else {
-      cl = [n];
-      dcls.push(cl);
-      const k = cx + ":" + cy,
-        l = dk.get(k);
-      if (l) l.push(cl);
-      else dk.set(k, [cl]);
-    }
-  });
+    });
   for (const l of dcls) {
     if (out.length >= CAP) break;
     if (l.length < 2 || (!all && !l.some((n) => n.st))) continue;

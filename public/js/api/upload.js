@@ -519,6 +519,7 @@ function reset() {
   moveObj = null;
   sheet(0);
   dcount = 0;
+  pruneN = pruneW = 0;
   BV++;
   RV++;
   for (const k of [...done]) if (k[0] == "d") done.delete(k);

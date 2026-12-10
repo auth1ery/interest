@@ -29,6 +29,7 @@
 const DP = {
   data: null, // the fetched list, null until it arrives
   rules: null, // data plus the few local entries not in iD, rebuilt lazily
+  idx: null, // tag key -> rules that need it, so a lookup is not 500 compares
   load: null,
 };
 
@@ -75,6 +76,19 @@ function depRules() {
     if (k && seen.has(k)) continue;
     r.push(f);
   }
+  // every old key of a rule has to be on the object for it to match, so file
+  // each rule under the keys it needs. checking one object then only looks at
+  // the rules that could possibly match instead of the whole list.
+  const idx = new Map();
+  r.forEach((rule, i) => {
+    rule._i = i;
+    for (const k in rule.old) {
+      let l = idx.get(k);
+      if (!l) idx.set(k, (l = []));
+      l.push(rule);
+    }
+  });
+  DP.idx = idx;
   DP.rules = r;
   return r;
 }
@@ -87,6 +101,7 @@ function depLoad() {
       if (!Array.isArray(j)) return;
       DP.data = j;
       DP.rules = null;
+      DP.idx = null;
       if (typeof updHead == "function") updHead();
       if (typeof vdep == "function") vdep();
     })
@@ -181,8 +196,20 @@ function depUpgrade(tags, rule) {
 function depIssues(tags) {
   if (!tags || !has(tags)) return [];
   depLoad();
+  const all = depRules();
+  let list = all;
+  if (DP.idx) {
+    const hit = new Set();
+    for (const k in tags) {
+      const l = DP.idx.get(k);
+      if (l) for (const rule of l) hit.add(rule._i);
+    }
+    // sorted back into list order so suggestions come out exactly as a full
+    // scan would produce them
+    list = [...hit].sort((a, b) => a - b).map((i) => all[i]);
+  }
   const out = [];
-  for (const rule of depRules()) {
+  for (const rule of list) {
     if (!depMatched(rule, tags)) continue;
     const nt = depUpgrade(tags, rule),
       add = [];

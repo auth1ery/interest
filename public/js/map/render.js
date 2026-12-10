@@ -826,16 +826,23 @@ function data(S, ox, oy) {
     const ar = s.length > 2;
     g.strokeStyle = ccol(SET_WAY[s[0]] || "other", CL[s[0]][ci]);
     g.setLineDash(s[0] == "d" ? [7 * z, 5 * z] : []);
+    let reuse = 0; // the halo path below already holds every area in the group
     if (ar) {
       // one save/clip/stroke/restore for the whole style group instead of one
       // per area. clipping to the union keeps each halo inside the outlines,
       // so this looks the same as the old per-area clip without the cost.
       g.save();
-      let any = 0;
+      let any = 0,
+        all = 1;
       g.beginPath();
       for (const w of by[s]) {
         const b = w.b;
-        if ((b[2] - b[0]) * S < 5 && (b[3] - b[1]) * S < 5) continue;
+        if ((b[2] - b[0]) * S < 5 && (b[3] - b[1]) * S < 5) {
+          // tiny areas are left out of the halo pass only, so the path is not
+          // the full outline in that case
+          all = 0;
+          continue;
+        }
         if (wpathInto(w, S, ox, oy)) any = 1;
       }
       if (any) {
@@ -845,23 +852,30 @@ function data(S, ox, oy) {
         g.stroke();
       }
       g.restore();
+      // clip() and save()/restore() leave the current path alone, so when no
+      // area was skipped it is still exactly the outline geometry. stroking it
+      // again halves the per-node work for a dense area group.
+      reuse = any && all;
     }
     g.lineWidth = WF ? 1 : Math.max(1, +s[1] * z);
-    g.beginPath();
-    for (const w of by[s]) {
-      let f = 1;
-      for (const id of w.n) {
-        const n = nodes.get(id);
-        if (!n) continue;
-        const x = n.x * S + ox,
-          y = n.y * S + oy;
-        if (f) {
-          g.moveTo(x, y);
-          f = 0;
-        } else g.lineTo(x, y);
+    if (reuse) g.stroke();
+    else {
+      g.beginPath();
+      for (const w of by[s]) {
+        let f = 1;
+        for (const id of w.n) {
+          const n = nodes.get(id);
+          if (!n) continue;
+          const x = n.x * S + ox,
+            y = n.y * S + oy;
+          if (f) {
+            g.moveTo(x, y);
+            f = 0;
+          } else g.lineTo(x, y);
+        }
       }
+      g.stroke();
     }
-    g.stroke();
   }
   g.setLineDash([]);
   vp.length = vv.length = 0;
@@ -897,6 +911,17 @@ function traces(S, ox, oy) {
   let any = 0;
   g.beginPath();
   trk.forEach((a) => {
+    // traces arrive with world bounds attached, so one that is entirely off
+    // screen costs a compare instead of thousands of point tests. entries from
+    // older code paths have no bounds and are scanned as before.
+    const bb = a.bb;
+    if (bb) {
+      const qx0 = bb[0] * S + ox,
+        qx1 = bb[2] * S + ox,
+        qy0 = bb[1] * S + oy,
+        qy1 = bb[3] * S + oy;
+      if (qx1 < -2 || qx0 > CW || qy1 < -2 || qy0 > CH) return;
+    }
     for (let i = 0; i < a.length; i += 2) {
       const x = a[i] * S + ox,
         y = a[i + 1] * S + oy;
