@@ -166,6 +166,119 @@ function newRel(type, role) {
   pickObj("r", id);
 }
 
+// where the selection sits, so the "add to relation" list can show the
+// nearby relations instead of whichever fifty happened to load first
+function refPt(kind, o) {
+  if (!o || o.st == 3) return null;
+  if (kind == "n") return Number.isFinite(o.x) ? o : null;
+  if (kind == "w") {
+    for (const i of o.n) {
+      const n = nodes.get(i);
+      if (n) return n;
+    }
+    return null;
+  }
+  for (const m of o.m || []) {
+    if (m.type != "node" && m.type != "way") continue;
+    const p = refPt(m.type[0], store(m.type[0]).get(m.ref));
+    if (p) return p;
+  }
+  return null;
+}
+
+function relGap(r, p) {
+  let best = Infinity;
+  for (const m of r.m) {
+    const o = store(m.type[0]).get(m.ref);
+    if (!o || o.st == 3) continue;
+    if (m.type == "node") {
+      if (!Number.isFinite(o.x)) continue;
+      const d = Math.hypot(o.x - p.x, o.y - p.y);
+      if (d < best) best = d;
+    } else if (m.type == "way") {
+      wbb(o);
+      const b = o.b;
+      if (!b || b[2] < b[0]) continue;
+      const dx = Math.max(b[0] - p.x, 0, p.x - b[2]),
+        dy = Math.max(b[1] - p.y, 0, p.y - b[3]),
+        d = Math.hypot(dx, dy);
+      if (d < best) best = d;
+    }
+  }
+  return best;
+}
+
+const relClosed = (w) => w.n.length > 3 && w.n[0] == w.n[w.n.length - 1];
+
+function inRing(n, w) {
+  return pip(
+    [n.x, n.y],
+    w.n.map((i) => nodes.get(i)).filter(Boolean),
+  );
+}
+
+// make one multipolygon out of the selected ways. closed rings get outer or
+// inner by how deeply they nest, the same alternating rule iD uses, so an
+// island inside a hole is outer again. open ways are outer: there is no ring
+// to test containment against.
+function msMultipolygon() {
+  if (!need()) return;
+  const ws = [];
+  for (const k of MS) {
+    if (k[0] != "w") continue;
+    const w = ways.get(+k.slice(1));
+    if (w && w.st != 3 && w.n.length > 1 && w.n.every((i) => nodes.has(i)))
+      ws.push(w);
+  }
+  if (ws.length < 2) {
+    msg(t("ms.multipolygon_need"));
+    return;
+  }
+  const rings = ws.filter(relClosed),
+    members = ws.map((w) => {
+      let role = "outer";
+      if (relClosed(w)) {
+        const n = nodes.get(w.n[0]);
+        let depth = 0;
+        for (const o of rings) if (o !== w && inRing(n, o)) depth++;
+        if (depth % 2) role = "inner";
+      }
+      return { type: "way", ref: w.id, role };
+    }),
+    outers = members
+      .filter((m) => m.role == "outer")
+      .map((m) => ways.get(m.ref)),
+    tags = { type: "multipolygon" };
+  // with one closed outer there is no ambiguity about where its area tags
+  // belong. with several, moving them would merge unrelated features, so the
+  // tags stay on their ways. natural=coastline is a line tag and never moves.
+  let move = null;
+  if (outers.length == 1 && relClosed(outers[0])) {
+    move = outers[0];
+    const mt = Object.assign({}, move.t);
+    delete mt.area;
+    delete mt.type; // a way's stray type must not replace multipolygon
+    if (mt.natural == "coastline") delete mt.natural;
+    Object.assign(tags, mt);
+  }
+  const id = nid--;
+  snap([
+    ["r", id],
+    ...ws.map((w) => ["w", w.id]),
+  ]);
+  rels.set(id, { id, v: 0, t: tags, m: members, st: 2 });
+  if (move) {
+    const keep = {};
+    if (move.t.natural == "coastline") keep.natural = "coastline";
+    move.t = keep;
+    touch(move);
+  }
+  BV++;
+  changed();
+  select("r", id);
+  msg(t("ms.multipolygon_done", { n: members.length }));
+}
+
 function rrels(d, o) {
   const T = sel.t == "n" ? "node" : "way",
     mine = [];
@@ -199,7 +312,14 @@ function rrels(d, o) {
     ),
   );
   const role = roleInput("", () => {}),
-    opts = [...rels.values()].filter((r) => r.st != 3).slice(0, 50),
+    at = refPt(sel.t, o),
+    inRel = new Set(mine.map(([r]) => r.id)),
+    opts = [...rels.values()]
+      .filter((r) => r.st != 3 && !inRel.has(r.id))
+      .map((r) => ({ r, d: at ? relGap(r, at) : 0 }))
+      .sort((a, b) => a.d - b.d)
+      .slice(0, 50)
+      .map((x) => x.r),
     s = el(
       "select",
       null,
@@ -287,6 +407,18 @@ function rmembers(d, o, all) {
             o.m[i].role = v;
           }),
         ),
+        ...(o.t.type == "multipolygon" && m.type == "way"
+          ? [
+              el("button", {
+                textContent: t("rel.flip_role"),
+                title: t("rel.flip_role"),
+                onclick: () =>
+                  relEdit(o, () => {
+                    m.role = m.role == "inner" ? "outer" : "inner";
+                  }),
+              }),
+            ]
+          : []),
         el("button", {
           textContent: "^",
           title: t("rel.move_up"),

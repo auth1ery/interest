@@ -453,54 +453,57 @@ function rpick(d, o) {
   d.append(el("br"), q, list);
 }
 
-function issues(o) {
+// kind is "n", "w" or "r". the tag editor passes the current selection;
+// the validator passes the type of the object it is checking, so it can run
+// over edited objects without touching sel or the open sidebar.
+function issues(o, kind) {
   const r = [],
     tg = o.t;
-  if (!has(tg)) {
-    r.push({ m: t("tags.no_tags") });
-    return r;
-  }
+  kind = kind || (sel && sel.t);
+  // do not return here: an empty relation still needs to say its type is
+  // missing, which is the more actionable of the two problems
+  if (!has(tg)) r.push({ m: t("tags.no_tags"), ik: 0 });
   for (const k in tg) {
     const v = tg[k],
       kv = k + "=" + v;
-    if (DEP[kv])
-      r.push({
-        m: t("tags.deprecated", {
-          kv,
-          use: DEP[kv].replace(/,/g, " + "),
-        }),
-        k,
-        fix: DEP[kv],
-      });
     if (/[A-Z\s]/.test(k))
-      r.push({ m: t("tags.capitals", { key: k }) });
+      r.push({ m: t("tags.capitals", { key: k }), ik: 2 });
     if (NUMK[k] && !NUMK[k].test(v))
-      r.push({ m: t("tags.number", { key: k, value: v }) });
+      r.push({ m: t("tags.number", { key: k, value: v }), ik: 1 });
     if (ENUM[k] && !ENUM[k].includes(v) && !v.includes(";"))
-      r.push({ m: t("tags.unusual", { kv, values: ENUM[k].join(", ") }) });
+      r.push({
+        m: t("tags.unusual", { kv, values: ENUM[k].join(", ") }),
+        ik: 2,
+      });
   }
-  if (sel.t == "w" && tg.building && o.n[0] != o.n[o.n.length - 1])
-    r.push({ m: t("tags.building_closed") });
-  if (sel.t == "r") {
-    if (!tg.type) r.push({ m: t("tags.rel_type") });
+  if (kind == "w" && tg.building && o.n[0] != o.n[o.n.length - 1])
+    r.push({ m: t("tags.building_closed"), ik: 0 });
+  if (kind == "r") {
+    if (!tg.type) r.push({ m: t("tags.rel_type"), ik: 0 });
     if (
       tg.type == "multipolygon" &&
       o.m.some((m) => m.role != "outer" && m.role != "inner")
     )
-      r.push({ m: t("tags.multipolygon_role") });
+      r.push({ m: t("tags.multipolygon_role"), ik: 1 });
   }
+  // deprecated tags come from iD's list, which is fetched separately and
+  // matched as whole rules (several old tags can be replaced at once)
+  for (const i of depIssues(tg)) r.push(i);
   return r;
 }
 
-function applyFix(o, k, fix) {
+function applyFix(o, i, kind) {
   if (!need()) return;
-  const nt = Object.assign({}, o.t);
-  delete nt[k];
-  fix.split(",").forEach((x) => {
-    const i = x.indexOf("=");
-    nt[x.slice(0, i)] = x.slice(i + 1);
-  });
-  snap([[sel.t, o.id]]);
+  if (!i.rule || !depMatched(i.rule, o.t)) {
+    msg(t("val.fix_gone"));
+    return;
+  }
+  const nt = depUpgrade(o.t, i.rule);
+  if (txt(nt) == txt(o.t)) {
+    msg(t("val.fix_gone"));
+    return;
+  }
+  snap([[kind || sel.t, o.id]]);
   o.t = nt;
   touch(o);
   changed();
@@ -532,16 +535,16 @@ function updHead() {
   );
   if (!is) return;
   is.textContent = "";
-  for (const i of issues(o)) {
+  for (const i of issues(o, sel.t)) {
     const row = el("div", {
       className: "del",
       textContent: "! " + i.m + " ",
     });
-    if (i.fix)
+    if (i.rule)
       row.append(
         el("button", {
           textContent: t("tags.fix"),
-          onclick: () => applyFix(o, i.k, i.fix),
+          onclick: () => applyFix(o, i, sel.t),
         }),
       );
     is.append(row);

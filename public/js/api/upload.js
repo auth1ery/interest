@@ -426,6 +426,11 @@ async function upload() {
     msg(bad);
     return;
   }
+  // hard validator issues do not describe an invalid osm file, so check()
+  // cannot block them. one confirm with the count is enough to stop the
+  // edits that silently break the map, without locking experts out.
+  const hard = validate(0).filter((i) => i.ik == 0).length;
+  if (hard && !confirm(t("upload.hard_confirm", { n: hard }))) return;
   const ub = $("upb");
   upBusy = 1;
   // armed "drag anywhere to move" would otherwise keep editing the map while

@@ -107,6 +107,165 @@ function cellsOf(a, b, cell) {
   return r;
 }
 
+// fixes run from the validator panel, possibly on an object that is not the
+// current selection, so each one looks its objects up again by id
+// squared world distance. the intersection point is computed from the same
+// endpoints, so an unchanged way is exact to float precision (~1e-32).
+const VEPS = 1e-16;
+
+function nearIdx(w, x, y) {
+  let bi = -1,
+    bd = Infinity,
+    bx = 0,
+    by = 0;
+  for (let i = 0; i < w.n.length - 1; i++) {
+    const a = nodes.get(w.n[i]),
+      b = nodes.get(w.n[i + 1]);
+    if (!a || !b) continue;
+    const r = sd(x, y, a.x, a.y, b.x, b.y);
+    if (r[0] < bd) {
+      bd = r[0];
+      bi = i;
+      bx = r[1];
+      by = r[2];
+    }
+  }
+  return bi < 0 ? null : { i: bi, d: bd, x: bx, y: by };
+}
+
+function fixCross(id1, id2, x, y) {
+  if (!need()) return;
+  const w1 = ways.get(id1),
+    w2 = ways.get(id2);
+  if (!w1 || !w2 || w1.st == 3 || w2.st == 3 || id1 == id2) {
+    msg(t("val.fix_gone"));
+    return;
+  }
+  const s1 = nearIdx(w1, x, y),
+    s2 = nearIdx(w2, x, y);
+  if (!s1 || !s2 || s1.d > VEPS || s2.d > VEPS) {
+    msg(t("val.fix_gone"));
+    return;
+  }
+  const n = mk(x, y);
+  snap([
+    ["n", n.id],
+    ["w", w1.id],
+    ["w", w2.id],
+  ]);
+  nodes.set(n.id, n);
+  w1.n.splice(s1.i + 1, 0, n.id);
+  w2.n.splice(s2.i + 1, 0, n.id);
+  touch(w1);
+  touch(w2);
+  BV++;
+  changed();
+  vrun(VAL.all);
+  msg(t("val.fixed"));
+}
+
+function fixJoin(id, wid) {
+  if (!need()) return;
+  const n = nodes.get(id),
+    w = ways.get(wid);
+  if (!n || !w || n.st == 3 || w.st == 3 || n.lat === undefined) {
+    msg(t("val.fix_gone"));
+    return;
+  }
+  if (w.n.includes(id)) {
+    msg(t("val.fix_gone"));
+    return;
+  }
+  const s = nearIdx(w, n.x, n.y),
+    thr = 1.5 / mpu(n.lat);
+  if (!s || s.d > thr * thr) {
+    msg(t("val.fix_gone"));
+    return;
+  }
+  snap([
+    ["n", id],
+    ["w", wid],
+  ]);
+  w.n.splice(s.i + 1, 0, id);
+  n.x = s.x;
+  n.y = s.y;
+  setLL(n);
+  touch(n);
+  touch(w);
+  BV++;
+  changed();
+  vrun(VAL.all);
+  msg(t("val.fixed"));
+}
+
+function fixDup(ids) {
+  if (!need()) return;
+  const live = ids.filter((i) => {
+    const n = nodes.get(i);
+    return n && n.st != 3;
+  });
+  if (live.length < 2) {
+    msg(t("val.fix_gone"));
+    return;
+  }
+  mergeNodes(live);
+  vrun(VAL.all);
+  msg(t("val.fixed"));
+}
+
+// a point to centre a validator row on. relations only look at node and way
+// members, so a nested loop between relations can never recurse forever.
+function objPos(kind, o) {
+  if (kind == "n") return Number.isFinite(o.x) ? [o.x, o.y] : null;
+  if (kind == "w") {
+    for (const i of o.n) {
+      const n = nodes.get(i);
+      if (n) return [n.x, n.y];
+    }
+    return null;
+  }
+  for (const m of o.m || []) {
+    if (m.type != "node" && m.type != "way") continue;
+    const x = store(m.type[0]).get(m.ref),
+      p = x ? objPos(m.type[0], x) : null;
+    if (p) return p;
+  }
+  return null;
+}
+
+// chains the members of a multipolygon the same way rbuild does, but keeps
+// whatever does not close so the validator can say why nothing renders
+function relRingsInfo(r) {
+  const segs = [[], []];
+  for (const m of r.m) {
+    if (m.type != "way") continue;
+    const w = ways.get(m.ref);
+    if (!w || w.st == 3 || w.n.some((i) => !nodes.has(i))) return null;
+    segs[m.role == "inner" ? 1 : 0].push(w.n.slice());
+  }
+  const res = { outer: [], inner: [], open: [] };
+  segs.forEach((ss, k) => {
+    while (ss.length) {
+      let ring = ss.shift(),
+        ok = 1;
+      while (ring[0] != ring[ring.length - 1]) {
+        const e = ring[ring.length - 1],
+          i = ss.findIndex((s) => s[0] == e || s[s.length - 1] == e);
+        if (i < 0) {
+          ok = 0;
+          break;
+        }
+        const s = ss.splice(i, 1)[0];
+        if (s[0] != e) s.reverse();
+        ring = ring.concat(s.slice(1));
+      }
+      if (!ok || ring.length < 4) res.open.push(ring);
+      else (k ? res.inner : res.outer).push(ring);
+    }
+  });
+  return res;
+}
+
 function validate(all) {
   if (!all && !pending()) return [];
   const out = [],
@@ -185,7 +344,7 @@ function validate(all) {
         if (a1 == a2 || a1 == b2 || b1 == a2 || b1 == b2) return;
         const p = xing(s1.a, s1.b, s2.a, s2.b);
         if (!p) return;
-        out.push({
+        const it = {
           m:
             w1 === w2
               ? t("val.self_intersection", { way: title(w1, "way") })
@@ -198,7 +357,11 @@ function validate(all) {
           id: w1.id,
           x: p[0],
           y: p[1],
-        });
+        };
+        // a self-intersection would need the way split in two, not one node
+        // inserted twice, so it gets no fix
+        if (w1 !== w2) it.fix = () => fixCross(w1.id, w2.id, p[0], p[1]);
+        out.push(it);
       };
     if (all) {
       for (const lst of grid.values()) {
@@ -273,6 +436,7 @@ function validate(all) {
             id,
             x: n.x,
             y: n.y,
+            fix: () => fixJoin(id, best.w.id),
           });
       }
     }
@@ -362,6 +526,7 @@ function validate(all) {
       id: l[0].id,
       x: l[0].x,
       y: l[0].y,
+      fix: () => fixDup(l.map((n) => n.id)),
     });
   }
   if (hasEdW) {
@@ -401,6 +566,98 @@ function validate(all) {
       }
     }
   }
+  // tag problems used to be invisible until the object was selected. they
+  // only need to be checked on objects that are actually part of the upload,
+  // so every validator run covers edited objects without drowning in the
+  // untagged nodes of the loaded basemap.
+  if (out.length < CAP) {
+    const tag = (kind, o) => {
+      // untagged nodes and ways are covered by check() on upload. an untagged
+      // edited relation still needs its missing type pointed out.
+      if (out.length >= CAP || !o.st || o.st == 3) return;
+      if (!has(o.t) && kind != "r") return;
+      const p = objPos(kind, o);
+      if (!p) return;
+      for (const i of issues(o, kind)) {
+        if (out.length >= CAP) break;
+        const it = {
+          m: i.m,
+          ik: i.ik == null ? 1 : i.ik,
+          t: kind,
+          id: o.id,
+          x: p[0],
+          y: p[1],
+        };
+        if (i.rule)
+          it.fix = () => {
+            const cur = store(kind).get(o.id);
+            if (!cur || cur.st == 3) return;
+            applyFix(cur, i, kind);
+            vrun(VAL.all);
+          };
+        out.push(it);
+      }
+    };
+    nodes.forEach((o) => tag("n", o));
+    ways.forEach((o) => tag("w", o));
+    rels.forEach((o) => tag("r", o));
+  }
+
+  // rbuild drops rings that do not close without a word, and a multipolygon
+  // with no outer renders nothing at all. say so instead, for edited
+  // relations always and for every loaded one in a full check.
+  if (out.length < CAP)
+    rels.forEach((r) => {
+      if (out.length >= CAP || r.st == 3) return;
+      if (!all && !r.st) return;
+      if (r.t.type != "multipolygon") return;
+      const info = relRingsInfo(r),
+        p = objPos("r", r);
+      if (!info || !p) return;
+      if (!info.outer.length)
+        out.push({
+          m: t("val.no_outer"),
+          ik: 0,
+          t: "r",
+          id: r.id,
+          x: p[0],
+          y: p[1],
+        });
+      for (const ring of info.open) {
+        if (out.length >= CAP) break;
+        const n = nodes.get(ring[0]);
+        out.push({
+          m: t("val.open_ring"),
+          ik: 1,
+          t: "r",
+          id: r.id,
+          x: n ? n.x : p[0],
+          y: n ? n.y : p[1],
+        });
+      }
+      for (const ring of info.inner) {
+        if (out.length >= CAP) break;
+        const n = nodes.get(ring[0]);
+        if (!n) continue;
+        if (
+          !info.outer.some((og) =>
+            pip(
+              [n.x, n.y],
+              og.map((i) => nodes.get(i)),
+            ),
+          )
+        )
+          out.push({
+            m: t("val.inner_outside"),
+            ik: 1,
+            t: "r",
+            id: r.id,
+            x: n.x,
+            y: n.y,
+          });
+      }
+    });
+
   return out;
 }
 
@@ -426,6 +683,13 @@ function vrefresh() {
 function vnow() {
   clearTimeout(VB.t);
   vrefresh();
+}
+
+// the deprecation list arrives after the first check. refresh whichever kind
+// of list is currently on screen without forcing a full scan on edits only.
+function vdep() {
+  if (VAL.all) vrun(1);
+  else vrefresh();
 }
 
 function vtick() {
@@ -466,18 +730,25 @@ function rvl() {
         textContent: t(h) + " (" + by[i].length + ")",
       }),
     );
-    by[i].slice(0, 100).forEach((it) =>
-      d.append(
-        el(
-          "div",
-          null,
+    by[i].slice(0, 100).forEach((it) => {
+      const row = el(
+        "div",
+        null,
+        el("button", {
+          textContent: it.m.slice(0, 70),
+          onclick: () => goIssue(it),
+        }),
+      );
+      if (it.fix)
+        row.append(
           el("button", {
-            textContent: it.m.slice(0, 70),
-            onclick: () => goIssue(it),
+            textContent: t("val.fix"),
+            title: t("val.fix_hint"),
+            onclick: () => it.fix(),
           }),
-        ),
-      ),
-    );
+        );
+      d.append(row);
+    });
   });
 }
 

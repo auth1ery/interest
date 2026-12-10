@@ -184,13 +184,17 @@ function rsave(d, back) {
         (n > 9000 ? " " + t("save.max", { n }) : ""),
     }),
   );
+  const hard = VAL.list.filter((i) => i.ik == 0).length;
   if (VAL.list.length)
     d.append(
       el(
         "div",
-        null,
+        hard ? { className: "del" } : null,
+        hard ? t("save.hard_issues", { n: hard }) + " " : "",
         el("button", {
-          textContent: t("save.issues", { n: VAL.list.length }),
+          textContent: hard
+            ? t("save.review_issues")
+            : t("save.issues", { n: VAL.list.length }),
           onclick: () => openPane("vl"),
         }),
       ),

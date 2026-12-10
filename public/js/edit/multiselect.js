@@ -375,6 +375,116 @@ function delAll() {
   });
 }
 
+function msObjs() {
+  const r = [];
+  for (const k of MS) {
+    const o = store(k[0]).get(+k.slice(1));
+    if (o && o.st != 3) r.push([k[0], o]);
+  }
+  return r;
+}
+
+// set or remove one tag on every selected object as a single undo step
+function msSetTag(k, v) {
+  if (!need()) return;
+  const key = String(k || "").trim();
+  if (!key) return;
+  const val = String(v == null ? "" : v).trim(),
+    ch = [],
+    sl = [];
+  for (const [kind, o] of msObjs()) {
+    const nt = Object.assign({}, o.t);
+    if (val) nt[key] = val;
+    else delete nt[key];
+    if (txt(nt) == txt(o.t)) continue;
+    ch.push([o, nt]);
+    sl.push([kind, o.id]);
+  }
+  if (!ch.length) return;
+  snap(sl);
+  for (const [o, nt] of ch) {
+    rememberTags(o.t, nt);
+    o.t = nt;
+    touch(o);
+  }
+  BV++;
+  changed();
+}
+
+// keys present on every selected object, with their distinct values. only
+// common keys are offered so editing one cannot quietly add it to objects
+// that never had it.
+function msCommonTags(objs) {
+  let keys = null;
+  for (const [, o] of objs) {
+    const ks = new Set(Object.keys(o.t));
+    keys = keys ? new Set([...keys].filter((k) => ks.has(k))) : ks;
+  }
+  return [...(keys || [])].sort().map((k) => {
+    const vals = [...new Set(objs.map(([, o]) => o.t[k]))];
+    return { k, vals, mixed: vals.length > 1 };
+  });
+}
+
+function msTags(d) {
+  const objs = msObjs();
+  if (!objs.length) return;
+  const rows = msCommonTags(objs),
+    box = el("div");
+  rows.forEach(({ k, vals, mixed }) => {
+    const inp = el("input", {
+      value: mixed ? "" : vals[0],
+      size: 12,
+      spellcheck: false,
+      placeholder: mixed ? t("ms.mixed") : "",
+      title: mixed ? vals.join(" | ") : "",
+      onchange: () => msSetTag(k, inp.value),
+    });
+    box.append(
+      el(
+        "div",
+        null,
+        el("small", { textContent: k + " " }),
+        inp,
+        el("button", {
+          textContent: "x",
+          title: t("tags.remove_tag"),
+          onclick: () => msSetTag(k, ""),
+        }),
+      ),
+    );
+  });
+  const ak = el("input", {
+      size: 10,
+      placeholder: t("tags.key"),
+      spellcheck: false,
+    }),
+    av = el("input", {
+      size: 12,
+      placeholder: t("tags.value"),
+      spellcheck: false,
+    }),
+    add = () => msSetTag(ak.value, av.value);
+  av.onchange = add;
+  d.append(
+    el(
+      "details",
+      { open: true },
+      el("summary", {
+        textContent: t("ms.common_tags") + " (" + rows.length + ")",
+      }),
+      box,
+      el(
+        "div",
+        null,
+        ak,
+        av,
+        el("button", { textContent: t("tags.add_tag"), onclick: add }),
+      ),
+    ),
+  );
+}
+
 function rmulti(d, back) {
   const b = (l, f) => el("button", { textContent: l, onclick: f }),
     row = (t, items) =>
@@ -426,7 +536,9 @@ function rmulti(d, back) {
       ],
       [t("app.delete"), delAll],
     ]),
+    row(t("ms.relations"), [[t("ms.multipolygon"), msMultipolygon]]),
   );
+  msTags(d);
 }
 
 $("mw").addEventListener(
